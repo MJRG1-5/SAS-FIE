@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="#071419" />
   <title>SAS-FIE · Centro de monitoreo sísmico</title>
-  <link rel="stylesheet" href="style.css?v=2.0.1" />
+  <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <div id="scada" class="app-shell">
@@ -26,7 +26,7 @@
           </div>
           <span class="live-indicator" aria-hidden="true"></span>
         </div>
-        <p id="systemStatus" class="status-pill err" aria-live="polite">SENSOR OFFLINE</p>
+        <p id="systemStatus" class="status-pill err" aria-live="polite">OFFLINE</p>
         <p class="meta-line">Última actualización <strong id="lastUpdate">--:--:--</strong></p>
       </section>
 
@@ -150,10 +150,10 @@
         </div>
       </header>
 
-      <!--<section class="summary-grid" aria-label="Resumen operativo">
+      <section class="summary-grid" aria-label="Resumen operativo">
         <article class="summary-card">
           <span class="summary-label">Estado operativo</span>
-          <strong id="systemStatusSummary" class="summary-value err">SENSOR OFFLINE</strong>
+          <strong id="systemStatusSummary" class="summary-value err">OFFLINE</strong>
           <small>Condición general del sistema</small>
         </article>
         <article class="summary-card">
@@ -171,7 +171,7 @@
           <strong class="summary-number">2 s</strong>
           <small>Tiempo máximo sin señal</small>
         </article>
-      </section>-->
+      </section>
 
       <section class="map-card" aria-labelledby="map-title">
         <div class="map-card-header">
@@ -280,6 +280,6 @@
   </div>
 
   <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
-  <script src="script.js"></script>
+  <script src="script.js?v=20260804-1"></script>
 </body>
 </html>
