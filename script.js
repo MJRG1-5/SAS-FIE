@@ -18,7 +18,170 @@ const GENERAL_STATUS_TOPIC = "alarma_sismica/estado_general";
 let generalSensorStatus = "offline";
 const sessionStartedAt = Date.now();
 
-console.info("SAS-FIE MQTT UI v2026.08.04-1 cargado");
+// Integración independiente con el Servicio Sismológico Nacional (SSN).
+// El navegador consulta un proxy local para evitar bloqueos CORS del RSS oficial.
+const SSN_FEED_PROXY_URL = "ssn-feed.php";
+const SSN_REFRESH_INTERVAL_MS = 5 * 60 * 1000;
+
+function setSsnBadge(label, state = "idle") {
+  const badge = document.getElementById("ssnEventBadge");
+  if (!badge) return;
+
+  badge.textContent = label;
+  badge.classList.remove("ssn-live", "ssn-error");
+
+  if (state === "live") badge.classList.add("ssn-live");
+  if (state === "error") badge.classList.add("ssn-error");
+}
+
+function decodeSsnHtml(value) {
+  const parser = new DOMParser();
+  const documentFragment = parser.parseFromString(String(value || ""), "text/html");
+  return (documentFragment.body.textContent || "").replace(/\s+/g, " ").trim();
+}
+
+function normalizeSsnText(value) {
+  return decodeSsnHtml(value)
+    .replace(/\u00a0/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function firstSsnMatch(text, patterns) {
+  for (const pattern of patterns) {
+    const match = text.match(pattern);
+    if (match) return match;
+  }
+
+  return null;
+}
+
+function parseSsnDateTime(text) {
+  const isoMatch = text.match(/(\d{4}-\d{2}-\d{2})[T,\s]+(\d{1,2}:\d{2}:\d{2})/);
+  if (isoMatch) {
+    return { date: isoMatch[1], time: isoMatch[2].padStart(8, "0") };
+  }
+
+  const shortMatch = text.match(/(\d{1,2})[\/-](\d{1,2})[\/-](\d{2,4})[^\d]+(\d{1,2}:\d{2}:\d{2})/);
+  if (!shortMatch) return null;
+
+  const year = shortMatch[3].length === 2 ? `20${shortMatch[3]}` : shortMatch[3];
+  const month = String(shortMatch[2]).padStart(2, "0");
+  const day = String(shortMatch[1]).padStart(2, "0");
+
+  return { date: `${year}-${month}-${day}`, time: shortMatch[4].padStart(8, "0") };
+}
+
+function formatSsnDateTime(dateTime) {
+  if (!dateTime) return "No disponible";
+
+  const [year, month, day] = dateTime.date.split("-");
+  const monthNames = [
+    "ene", "feb", "mar", "abr", "may", "jun",
+    "jul", "ago", "sep", "oct", "nov", "dic",
+  ];
+  const monthName = monthNames[Number(month) - 1] || month;
+
+  return `${Number(day)} ${monthName} ${year} · ${dateTime.time} h`;
+}
+
+function parseSsnEvent(item) {
+  const title = normalizeSsnText(item.querySelector("title")?.textContent);
+  const description = normalizeSsnText(item.querySelector("description")?.textContent);
+  const combined = `${title} | ${description}`;
+
+  // Formato usado por el listado del SSN: magnitud, fecha/hora, región epicentral.
+  const compact = firstSsnMatch(title, [
+    /^\s*(\d+(?:\.\d+)?)\s*,\s*(\d{4}-\d{2}-\d{2})\s+(\d{1,2}:\d{2}:\d{2})\s*,\s*(.+?)(?::\s*-?\d+(?:\.\d+)?°?\s*,|$)/i,
+  ]);
+
+  let magnitude = compact?.[1] || null;
+  let dateTime = compact
+    ? { date: compact[2], time: compact[3].padStart(8, "0") }
+    : parseSsnDateTime(combined);
+  let location = compact?.[4]?.trim() || null;
+
+  if (!magnitude) {
+    const magnitudeMatch = firstSsnMatch(combined, [
+      /magnitud\s*(?::|de)?\s*(\d+(?:\.\d+)?)/i,
+      /(?:^|[\s|(])M\s*(\d+(?:\.\d+)?)(?=\s|,|\)|$)/i,
+      /^\s*(\d+(?:\.\d+)?)\s*,/,
+    ]);
+    magnitude = magnitudeMatch?.[1] || null;
+  }
+
+  if (!location) {
+    const locationMatch = firstSsnMatch(combined, [
+      /regi[oó]n epicentral\s*:\s*(.+?)(?=\s+(?:fecha(?: y hora)?|latitud|longitud|profundidad)\s*:|\s*\||$)/i,
+      /epicentro\s*:\s*(.+?)(?=\s+(?:fecha(?: y hora)?|latitud|longitud|profundidad)\s*:|\s*\||$)/i,
+      /loc(?:alizaci[oó]n)?\s*:\s*(.+?)(?=\s+(?:fecha(?: y hora)?|latitud|longitud|profundidad)\s*:|\s*\||$)/i,
+    ]);
+    location = locationMatch?.[1]?.trim() || null;
+  }
+
+  // Último recurso: limpia del título la magnitud y la fecha para conservar la región legible.
+  if (!location && title) {
+    location = title
+      .replace(/^\s*(?:M\s*)?\d+(?:\.\d+)?\s*[,|-]?\s*/i, "")
+      .replace(/\d{4}-\d{2}-\d{2}\s+\d{1,2}:\d{2}:\d{2}\s*[,|-]?\s*/i, "")
+      .replace(/:\s*-?\d+(?:\.\d+)?°?\s*,.*$/, "")
+      .trim();
+  }
+
+  return {
+    magnitude,
+    dateTime,
+    location: location || "No disponible",
+  };
+}
+
+function renderSsnEvent(event) {
+  setSsnBadge(event.magnitude ? `M ${event.magnitude}` : "EVENTO", "live");
+  setText("ssnEventDate", formatSsnDateTime(event.dateTime));
+  setText("ssnEventMagnitude", event.magnitude ? `M ${event.magnitude}` : "No disponible");
+  setText("ssnEventLocation", event.location);
+  setText("ssnEventStatus", "Último evento publicado por el SSN · actualización automática cada 5 min.");
+}
+
+function renderSsnError(error) {
+  setSsnBadge("SIN DATOS", "error");
+  setText("ssnEventDate", "No disponible");
+  setText("ssnEventMagnitude", "--");
+  setText("ssnEventLocation", "No disponible");
+  setText("ssnEventStatus", "No fue posible consultar el SSN. Se reintentará automáticamente.");
+  console.warn("No se pudo actualizar el último evento sísmico del SSN:", error);
+}
+
+async function updateLatestSsnEvent() {
+  try {
+    const response = await fetch(SSN_FEED_PROXY_URL, {
+      cache: "no-store",
+      headers: { Accept: "application/rss+xml, application/xml, text/xml" },
+    });
+
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+
+    const xmlText = await response.text();
+    const xml = new DOMParser().parseFromString(xmlText, "application/xml");
+
+    if (xml.querySelector("parsererror")) {
+      throw new Error("El proxy no devolvió XML válido");
+    }
+
+    const latestItem = xml.querySelector("item");
+    if (!latestItem) {
+      throw new Error("El RSS del SSN no contiene eventos");
+    }
+
+    renderSsnEvent(parseSsnEvent(latestItem));
+  } catch (error) {
+    renderSsnError(error);
+  }
+}
+
+console.info("SAS-FIE UI v2026.08.14-1 cargado");
 
 function statusFromActivationValue(value) {
   return value === ACTIVATION_VALUE ? "online" : "offline";
@@ -370,3 +533,7 @@ initializeAllNodesOffline();
 updateSessionUptime();
 setInterval(updateSessionUptime, 1000);
 connectMqtt();
+
+// La consulta al SSN es independiente del MQTT: si falla, el monitoreo local sigue funcionando.
+updateLatestSsnEvent();
+setInterval(updateLatestSsnEvent, SSN_REFRESH_INTERVAL_MS);

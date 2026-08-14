@@ -46,13 +46,18 @@
       <section class="side-section" aria-labelledby="event-title">
         <div class="section-heading compact">
           <h2 id="event-title">Último evento sísmico</h2>
-          <span class="event-badge">SIN EVENTO</span>
+          <span id="ssnEventBadge" class="event-badge" aria-live="polite">CONSULTANDO</span>
         </div>
-        <dl class="detail-list">
-          <div><dt>Fecha y hora</dt><dd>--</dd></div>
-          <div><dt>Nivel de alerta</dt><dd>--</dd></div>
-          <div><dt>Confirmación externa</dt><dd>--</dd></div>
+        <dl class="detail-list ssn-event-details">
+          <div><dt>Fecha y hora</dt><dd id="ssnEventDate">Consultando...</dd></div>
+          <div><dt>Magnitud</dt><dd id="ssnEventMagnitude">--</dd></div>
+          <div><dt>Epicentro</dt><dd id="ssnEventLocation" class="event-location">--</dd></div>
+          <div>
+            <dt>Confirmación externa</dt>
+            <dd><a class="external-source" href="https://www.ssn.unam.mx/sismicidad/ultimos/" target="_blank" rel="noopener noreferrer">SSN · UNAM</a></dd>
+          </div>
         </dl>
+        <p id="ssnEventStatus" class="ssn-status" aria-live="polite">Datos oficiales del Servicio Sismológico Nacional.</p>
       </section>
 
       <section class="side-section" aria-labelledby="network-title">
@@ -195,6 +200,6 @@
   </div>
 
   <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
-  <script src="script.js?v=20260804-1"></script>
+  <script src="script.js?v=20260814-1"></script>
 </body>
 </html>
