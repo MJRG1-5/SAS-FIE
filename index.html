@@ -18,54 +18,13 @@
         </div>
       </div>
 
-      <section class="side-section" aria-labelledby="alarms-title">
-        <div class="section-heading compact">
-          <h2 id="alarms-title">Alarmas distribuidas</h2>
-          <span id="alarmCountBadge" class="count-badge">0/8 activas</span>
+      <section class="side-section legend" aria-labelledby="legend-title">
+        <h2 id="legend-title">Leyenda</h2>
+        <div class="legend-grid">
+          <span><i class="legend-marker sensor"></i>Sensor principal</span>
+          <span><i class="legend-marker online"></i>Sensor activo</span>
+          <span><i class="legend-marker offline"></i>Sensor inactivo</span>
         </div>
-
-        <ul class="alarm-list">
-          <li>
-            <span id="dot-A1" class="dot red" aria-hidden="true"></span>
-            <span><strong>A1</strong><small>Centro de Cómputo</small></span>
-            <span id="listStatus-A1" class="list-status err">OFFLINE</span>
-          </li>
-          <li>
-            <span id="dot-A2" class="dot red" aria-hidden="true"></span>
-            <span><strong>A2</strong><small>Dirección</small></span>
-            <span id="listStatus-A2" class="list-status err">OFFLINE</span>
-          </li>
-          <li>
-            <span id="dot-A3" class="dot red" aria-hidden="true"></span>
-            <span><strong>A3</strong><small>Cubículos</small></span>
-            <span id="listStatus-A3" class="list-status err">OFFLINE</span>
-          </li>
-          <li>
-            <span id="dot-A4" class="dot red" aria-hidden="true"></span>
-            <span><strong>A4</strong><small>Lab. Instrumentación</small></span>
-            <span id="listStatus-A4" class="list-status err">OFFLINE</span>
-          </li>
-          <li>
-            <span id="dot-A5" class="dot red" aria-hidden="true"></span>
-            <span><strong>A5</strong><small>Cómputo Alterno</small></span>
-            <span id="listStatus-A5" class="list-status err">OFFLINE</span>
-          </li>
-          <li>
-            <span id="dot-A6" class="dot red" aria-hidden="true"></span>
-            <span><strong>A6</strong><small>Lab. Electrónica</small></span>
-            <span id="listStatus-A6" class="list-status err">OFFLINE</span>
-          </li>
-          <li>
-            <span id="dot-A7" class="dot red" aria-hidden="true"></span>
-            <span><strong>A7</strong><small>FIE PA</small></span>
-            <span id="listStatus-A7" class="list-status err">OFFLINE</span>
-          </li>
-          <li>
-            <span id="dot-A8" class="dot red" aria-hidden="true"></span>
-            <span><strong>A8</strong><small>FIE PB</small></span>
-            <span id="listStatus-A8" class="list-status err">OFFLINE</span>
-          </li>
-        </ul>
       </section>
 
       <section class="panel-card sensor-card" aria-labelledby="sensor-title">
@@ -107,15 +66,6 @@
         </dl>
       </section>
 
-      <section class="side-section legend" aria-labelledby="legend-title">
-        <h2 id="legend-title">Leyenda</h2>
-        <div class="legend-grid">
-          <span><i class="legend-marker sensor"></i>Sensor principal</span>
-          <span><i class="legend-marker online"></i>Nodo activo</span>
-          <span><i class="legend-marker offline"></i>Nodo inactivo</span>
-        </div>
-      </section>
-
       <footer class="sidebar-footer">
         <p>ESP32 · MQTT · IoT · Edge Computing</p>
         <span>Versión 1.1</span>
@@ -137,24 +87,6 @@
           </div>
         </div>
       </header>
-
-      <section class="summary-grid" aria-label="Resumen operativo">
-        <article class="summary-card">
-          <span class="summary-label">Sensor S0</span>
-          <strong id="s0SummaryStatus" class="summary-value err">OFFLINE</strong>
-          <small>Sensor sísmico principal</small>
-        </article>
-        <article class="summary-card">
-          <span class="summary-label">Alarmas activas</span>
-          <strong id="activeAlarmCount" class="summary-number">0</strong>
-          <small>de 8 nodos distribuidos</small>
-        </article>
-        <article class="summary-card">
-          <span class="summary-label">Heartbeat</span>
-          <strong class="summary-number">2 s</strong>
-          <small>Tiempo máximo sin señal</small>
-        </article>
-      </section>
 
       <section class="map-card" aria-labelledby="map-title">
         <div class="map-card-header">
