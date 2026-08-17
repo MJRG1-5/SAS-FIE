@@ -16,19 +16,28 @@ const STALE_CACHE_MAX_SECONDS = 3600;
 const SSN_REFERENCE_LATITUDE = 19.052;
 const SSN_REFERENCE_LONGITUDE = -104.316;
 const SSN_MAX_DISTANCE_KM = 250.0;
-const SSN_MIN_RELEVANT_MAGNITUDE = 4.0;
+
+// Criterio operativo de relevancia para Manzanillo:
+// - muy cercano (<= 30 km): M >= 3.0
+// - cercano (<= 100 km): M >= 3.5
+// - regional (<= 250 km): M >= 4.0
+const SSN_NEAR_DISTANCE_KM = 30.0;
+const SSN_NEAR_MIN_MAGNITUDE = 3.0;
+const SSN_MID_DISTANCE_KM = 100.0;
+const SSN_MID_MIN_MAGNITUDE = 3.5;
+const SSN_FAR_MIN_MAGNITUDE = 4.0;
 
 // Punto de partida verificado del monitoreo local:
-// SSN, 12/08/2026 23:02:03, M4.5, 41 km al SO de Cd. de Armería, Col.
+// SSN, 13/08/2026 01:39:40, M3.3, 8 km al SO de Manzanillo, Col.
 // Este valor NO queda fijo en pantalla: se reemplaza automáticamente cuando
-// se detecta un evento posterior que cumpla el criterio local.
+// se detecta un evento posterior que cumpla el criterio local por distancia.
 const SSN_BASELINE_EVENT = [
-    'magnitude' => 4.5,
-    'date' => '2026-08-12',
-    'time' => '23:02:03',
-    'location' => '41 km al SUROESTE de CD DE ARMERIA, COL',
-    'latitude' => 18.65,
-    'longitude' => -104.22,
+    'magnitude' => 3.3,
+    'date' => '2026-08-13',
+    'time' => '01:39:40',
+    'location' => '8 km al SUROESTE de MANZANILLO, COL',
+    'latitude' => 18.996,
+    'longitude' => -104.359,
 ];
 
 $feedCacheFile = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'sas-fie-ssn-latest.xml';
@@ -278,9 +287,26 @@ function eventTimestamp(array $event): int
 
 function isRelevantEvent(array $event): bool
 {
-    return isset($event['magnitude'], $event['distanceKm'])
-        && (float) $event['magnitude'] >= SSN_MIN_RELEVANT_MAGNITUDE
-        && (float) $event['distanceKm'] <= SSN_MAX_DISTANCE_KM;
+    if (!isset($event['magnitude'], $event['distanceKm'])) {
+        return false;
+    }
+
+    $magnitude = (float) $event['magnitude'];
+    $distanceKm = (float) $event['distanceKm'];
+
+    if ($distanceKm > SSN_MAX_DISTANCE_KM) {
+        return false;
+    }
+
+    if ($distanceKm <= SSN_NEAR_DISTANCE_KM) {
+        return $magnitude >= SSN_NEAR_MIN_MAGNITUDE;
+    }
+
+    if ($distanceKm <= SSN_MID_DISTANCE_KM) {
+        return $magnitude >= SSN_MID_MIN_MAGNITUDE;
+    }
+
+    return $magnitude >= SSN_FAR_MIN_MAGNITUDE;
 }
 
 function findLatestRelevantEvent(string $feed): ?array
@@ -335,9 +361,12 @@ function readLastRelevantEvent(string $file): array
         return $baseline;
     }
 
-    return eventTimestamp($stored) >= eventTimestamp($baseline)
-        ? $stored
-        : $baseline;
+    if (eventTimestamp($stored) >= eventTimestamp($baseline)) {
+        return $stored;
+    }
+
+    saveLastRelevantEvent($file, $baseline);
+    return $baseline;
 }
 
 function saveLastRelevantEvent(string $file, array $event): void
@@ -393,7 +422,7 @@ function rememberedItemXml(array $event): string
         . "    <item data-sas-fie=\"remembered\">\n"
         . "      <title>" . xmlEscape($magnitude . ', ' . $location) . "</title>\n"
         . "      <description><![CDATA[<p>Fecha:" . $date . ' ' . $time . " (Hora de México)</p>]]></description>\n"
-        . "      <link>https://www.ssn.unam.mx/</link>\n"
+        . "      <link>https://x.com/SismologicoMX</link>\n"
         . "      <latitud>" . xmlEscape($latitude) . "</latitud>\n"
         . "      <longitud>" . xmlEscape($longitude) . "</longitud>\n"
         . "    </item>\n";
@@ -414,7 +443,7 @@ function syntheticRememberedFeed(array $event): string
         . "<rss version=\"2.0\">\n"
         . "  <channel>\n"
         . "    <title>SAS-FIE · último evento sísmico relevante guardado</title>\n"
-        . "    <link>https://www.ssn.unam.mx/</link>\n"
+        . "    <link>https://x.com/SismologicoMX</link>\n"
         . "    <description>Respaldo local del último evento relevante verificado.</description>\n"
         . rememberedItemXml($event)
         . "  </channel>\n"

@@ -30,7 +30,11 @@ const SSN_REFERENCE_POINT = Object.freeze({
   longitude: -104.316,
 });
 const SSN_MAX_DISTANCE_KM = 250;
-const SSN_MIN_RELEVANT_MAGNITUDE = 4.0;
+const SSN_NEAR_DISTANCE_KM = 30;
+const SSN_NEAR_MIN_MAGNITUDE = 3.0;
+const SSN_MID_DISTANCE_KM = 100;
+const SSN_MID_MIN_MAGNITUDE = 3.5;
+const SSN_FAR_MIN_MAGNITUDE = 4.0;
 
 function setSsnBadge(label, state = "idle") {
   const badge = document.getElementById("ssnEventBadge");
@@ -270,13 +274,25 @@ function getSsnEventTimestamp(event) {
 
 function isRelevantSsnEvent(event) {
   const magnitude = Number(event?.magnitude);
+  const distanceKm = Number(event?.distanceKm);
 
-  return (
-    Number.isFinite(magnitude)
-    && magnitude >= SSN_MIN_RELEVANT_MAGNITUDE
-    && event.distanceKm !== null
-    && event.distanceKm <= SSN_MAX_DISTANCE_KM
-  );
+  if (!Number.isFinite(magnitude) || !Number.isFinite(distanceKm)) {
+    return false;
+  }
+
+  if (distanceKm > SSN_MAX_DISTANCE_KM) {
+    return false;
+  }
+
+  if (distanceKm <= SSN_NEAR_DISTANCE_KM) {
+    return magnitude >= SSN_NEAR_MIN_MAGNITUDE;
+  }
+
+  if (distanceKm <= SSN_MID_DISTANCE_KM) {
+    return magnitude >= SSN_MID_MIN_MAGNITUDE;
+  }
+
+  return magnitude >= SSN_FAR_MIN_MAGNITUDE;
 }
 
 function renderSsnEvent(event, sourceMode = "live") {
@@ -296,7 +312,7 @@ function renderSsnEvent(event, sourceMode = "live") {
 
   setText(
     "ssnEventStatus",
-    `${sourceText} · criterio M ≥ ${SSN_MIN_RELEVANT_MAGNITUDE.toFixed(1)} y ≤ ${SSN_MAX_DISTANCE_KM} km${distanceText} · actualización cada 5 min.`
+    `${sourceText} · criterio por distancia hasta ${SSN_MAX_DISTANCE_KM} km${distanceText} · actualización cada 5 min.`
   );
 }
 
@@ -348,7 +364,7 @@ async function updateLatestSsnEvent() {
   }
 }
 
-console.info("SAS-FIE UI v2026.08.17-3 cargado");
+console.info("SAS-FIE UI v2026.08.17-4 cargado");
 
 function statusFromActivationValue(value) {
   return value === ACTIVATION_VALUE ? "online" : "offline";
