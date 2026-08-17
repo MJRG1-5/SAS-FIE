@@ -30,6 +30,7 @@ const SSN_REFERENCE_POINT = Object.freeze({
   longitude: -104.316,
 });
 const SSN_MAX_DISTANCE_KM = 250;
+const SSN_MIN_RELEVANT_MAGNITUDE = 4.0;
 
 function setSsnBadge(label, state = "idle") {
   const badge = document.getElementById("ssnEventBadge");
@@ -260,7 +261,25 @@ function parseSsnEvent(item) {
   };
 }
 
-function renderSsnEvent(event) {
+function getSsnEventTimestamp(event) {
+  if (!event?.dateTime?.date || !event?.dateTime?.time) return 0;
+
+  const timestamp = Date.parse(`${event.dateTime.date}T${event.dateTime.time}`);
+  return Number.isFinite(timestamp) ? timestamp : 0;
+}
+
+function isRelevantSsnEvent(event) {
+  const magnitude = Number(event?.magnitude);
+
+  return (
+    Number.isFinite(magnitude)
+    && magnitude >= SSN_MIN_RELEVANT_MAGNITUDE
+    && event.distanceKm !== null
+    && event.distanceKm <= SSN_MAX_DISTANCE_KM
+  );
+}
+
+function renderSsnEvent(event, sourceMode = "live") {
   setSsnBadge(event.magnitude ? `M ${event.magnitude}` : "EVENTO", "live");
   setText("ssnEventDate", formatSsnDateTime(event.dateTime));
   setText("ssnEventMagnitude", event.magnitude ? `M ${event.magnitude}` : "No disponible");
@@ -271,20 +290,13 @@ function renderSsnEvent(event) {
     ? ""
     : ` · aprox. ${roundedDistance} km de Manzanillo`;
 
-  setText(
-    "ssnEventStatus",
-    `Último evento del SSN dentro de ${SSN_MAX_DISTANCE_KM} km de Manzanillo${distanceText} · actualización cada 5 min.`
-  );
-}
+  const sourceText = sourceMode === "remembered"
+    ? "Último evento relevante guardado; el SSN se reintentará automáticamente"
+    : "Último evento relevante confirmado por el SSN";
 
-function renderSsnNoNearbyEvent() {
-  setSsnBadge("SIN EVENTO CERCANO");
-  setText("ssnEventDate", "Sin evento reciente");
-  setText("ssnEventMagnitude", "--");
-  setText("ssnEventLocation", `Sin eventos dentro de ${SSN_MAX_DISTANCE_KM} km de Manzanillo`);
   setText(
     "ssnEventStatus",
-    `SSN consultado correctamente · monitoreo limitado a ${SSN_MAX_DISTANCE_KM} km alrededor de Manzanillo.`
+    `${sourceText} · criterio M ≥ ${SSN_MIN_RELEVANT_MAGNITUDE.toFixed(1)} y ≤ ${SSN_MAX_DISTANCE_KM} km${distanceText} · actualización cada 5 min.`
   );
 }
 
@@ -322,24 +334,21 @@ async function updateLatestSsnEvent() {
 
     const latestNearbyEvent = items
       .map(parseSsnEvent)
-      .find(
-        (event) =>
-          event.distanceKm !== null
-          && event.distanceKm <= SSN_MAX_DISTANCE_KM
-      );
+      .filter(isRelevantSsnEvent)
+      .sort((a, b) => getSsnEventTimestamp(b) - getSsnEventTimestamp(a))[0];
 
     if (!latestNearbyEvent) {
-      renderSsnNoNearbyEvent();
-      return;
+      throw new Error("No se encontró un evento sísmico relevante en la respuesta del SSN");
     }
 
-    renderSsnEvent(latestNearbyEvent);
+    const sourceMode = response.headers.get("X-SAS-FIE-SSN-Mode") || "live";
+    renderSsnEvent(latestNearbyEvent, sourceMode);
   } catch (error) {
     renderSsnError(error);
   }
 }
 
-console.info("SAS-FIE UI v2026.08.17-2 cargado");
+console.info("SAS-FIE UI v2026.08.17-3 cargado");
 
 function statusFromActivationValue(value) {
   return value === ACTIVATION_VALUE ? "online" : "offline";
