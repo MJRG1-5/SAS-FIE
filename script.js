@@ -23,6 +23,14 @@ const sessionStartedAt = Date.now();
 const SSN_FEED_PROXY_URL = "ssn-feed.php";
 const SSN_REFRESH_INTERVAL_MS = 5 * 60 * 1000;
 
+// Filtro geográfico del monitoreo externo.
+// Punto de referencia: Manzanillo, Colima. El radio puede ajustarse sin tocar el resto del sistema.
+const SSN_REFERENCE_POINT = Object.freeze({
+  latitude: 19.052,
+  longitude: -104.316,
+});
+const SSN_MAX_DISTANCE_KM = 250;
+
 function setSsnBadge(label, state = "idle") {
   const badge = document.getElementById("ssnEventBadge");
   if (!badge) return;
@@ -85,6 +93,115 @@ function formatSsnDateTime(dateTime) {
   return `${Number(day)} ${monthName} ${year} · ${dateTime.time} h`;
 }
 
+
+function getSsnXmlTextByLocalName(item, localNames) {
+  const acceptedNames = new Set(localNames.map((name) => name.toLowerCase()));
+
+  for (const element of item.getElementsByTagName("*")) {
+    const localName = String(element.localName || element.nodeName || "")
+      .split(":")
+      .pop()
+      .toLowerCase();
+
+    if (!acceptedNames.has(localName)) continue;
+
+    const value = normalizeSsnText(element.textContent);
+    if (value) return value;
+  }
+
+  return null;
+}
+
+function parseSsnNumber(value) {
+  if (value === null || value === undefined) return null;
+
+  const normalized = String(value).trim().replace(",", ".");
+  const number = Number(normalized);
+
+  return Number.isFinite(number) ? number : null;
+}
+
+function parseSsnCoordinates(item, combinedText) {
+  let latitude = parseSsnNumber(
+    getSsnXmlTextByLocalName(item, ["lat", "latitude", "latitud"])
+  );
+  let longitude = parseSsnNumber(
+    getSsnXmlTextByLocalName(item, ["long", "lon", "lng", "longitude", "longitud"])
+  );
+
+  // Respaldo para variantes del RSS que incluyan las coordenadas en el enlace.
+  const link = normalizeSsnText(item.querySelector("link")?.textContent);
+  if (link && (latitude === null || longitude === null)) {
+    try {
+      const url = new URL(link, window.location.href);
+
+      if (latitude === null) {
+        latitude = parseSsnNumber(
+          url.searchParams.get("latitud")
+          ?? url.searchParams.get("latitude")
+          ?? url.searchParams.get("lat")
+        );
+      }
+
+      if (longitude === null) {
+        longitude = parseSsnNumber(
+          url.searchParams.get("longitud")
+          ?? url.searchParams.get("longitude")
+          ?? url.searchParams.get("long")
+          ?? url.searchParams.get("lon")
+          ?? url.searchParams.get("lng")
+        );
+      }
+    } catch {
+      // El enlace es solo una fuente alternativa; si no puede parsearse se continúa.
+    }
+  }
+
+  // Último respaldo: algunos formatos del SSN incluyen Latitud/Longitud en la descripción.
+  if (latitude === null) {
+    const match = combinedText.match(/latitud\s*:?\s*(-?\d+(?:[.,]\d+)?)/i);
+    latitude = parseSsnNumber(match?.[1]);
+  }
+
+  if (longitude === null) {
+    const match = combinedText.match(/longitud\s*:?\s*(-?\d+(?:[.,]\d+)?)/i);
+    longitude = parseSsnNumber(match?.[1]);
+  }
+
+  const coordinatesAreValid =
+    latitude !== null
+    && longitude !== null
+    && latitude >= -90
+    && latitude <= 90
+    && longitude >= -180
+    && longitude <= 180;
+
+  return coordinatesAreValid ? { latitude, longitude } : null;
+}
+
+function calculateSsnDistanceKm(latitude, longitude) {
+  const earthRadiusKm = 6371;
+  const toRadians = (degrees) => (degrees * Math.PI) / 180;
+
+  const latitudeDelta = toRadians(latitude - SSN_REFERENCE_POINT.latitude);
+  const longitudeDelta = toRadians(longitude - SSN_REFERENCE_POINT.longitude);
+  const referenceLatitude = toRadians(SSN_REFERENCE_POINT.latitude);
+  const eventLatitude = toRadians(latitude);
+
+  const haversine =
+    Math.sin(latitudeDelta / 2) ** 2
+    + Math.cos(referenceLatitude)
+      * Math.cos(eventLatitude)
+      * Math.sin(longitudeDelta / 2) ** 2;
+
+  const centralAngle = 2 * Math.atan2(
+    Math.sqrt(haversine),
+    Math.sqrt(1 - haversine)
+  );
+
+  return earthRadiusKm * centralAngle;
+}
+
 function parseSsnEvent(item) {
   const title = normalizeSsnText(item.querySelector("title")?.textContent);
   const description = normalizeSsnText(item.querySelector("description")?.textContent);
@@ -128,10 +245,18 @@ function parseSsnEvent(item) {
       .trim();
   }
 
+  const coordinates = parseSsnCoordinates(item, combined);
+  const distanceKm = coordinates
+    ? calculateSsnDistanceKm(coordinates.latitude, coordinates.longitude)
+    : null;
+
   return {
     magnitude,
     dateTime,
     location: location || "No disponible",
+    latitude: coordinates?.latitude ?? null,
+    longitude: coordinates?.longitude ?? null,
+    distanceKm,
   };
 }
 
@@ -140,7 +265,27 @@ function renderSsnEvent(event) {
   setText("ssnEventDate", formatSsnDateTime(event.dateTime));
   setText("ssnEventMagnitude", event.magnitude ? `M ${event.magnitude}` : "No disponible");
   setText("ssnEventLocation", event.location);
-  setText("ssnEventStatus", "Último evento publicado por el SSN · actualización automática cada 5 min.");
+
+  const roundedDistance = event.distanceKm === null ? null : Math.round(event.distanceKm);
+  const distanceText = roundedDistance === null
+    ? ""
+    : ` · aprox. ${roundedDistance} km de Manzanillo`;
+
+  setText(
+    "ssnEventStatus",
+    `Último evento del SSN dentro de ${SSN_MAX_DISTANCE_KM} km de Manzanillo${distanceText} · actualización cada 5 min.`
+  );
+}
+
+function renderSsnNoNearbyEvent() {
+  setSsnBadge("SIN EVENTO CERCANO");
+  setText("ssnEventDate", "Sin evento reciente");
+  setText("ssnEventMagnitude", "--");
+  setText("ssnEventLocation", `Sin eventos dentro de ${SSN_MAX_DISTANCE_KM} km de Manzanillo`);
+  setText(
+    "ssnEventStatus",
+    `SSN consultado correctamente · monitoreo limitado a ${SSN_MAX_DISTANCE_KM} km alrededor de Manzanillo.`
+  );
 }
 
 function renderSsnError(error) {
@@ -170,18 +315,31 @@ async function updateLatestSsnEvent() {
       throw new Error("El proxy no devolvió XML válido");
     }
 
-    const latestItem = xml.querySelector("item");
-    if (!latestItem) {
+    const items = [...xml.querySelectorAll("item")];
+    if (items.length === 0) {
       throw new Error("El RSS del SSN no contiene eventos");
     }
 
-    renderSsnEvent(parseSsnEvent(latestItem));
+    const latestNearbyEvent = items
+      .map(parseSsnEvent)
+      .find(
+        (event) =>
+          event.distanceKm !== null
+          && event.distanceKm <= SSN_MAX_DISTANCE_KM
+      );
+
+    if (!latestNearbyEvent) {
+      renderSsnNoNearbyEvent();
+      return;
+    }
+
+    renderSsnEvent(latestNearbyEvent);
   } catch (error) {
     renderSsnError(error);
   }
 }
 
-console.info("SAS-FIE UI v2026.08.14-1 cargado");
+console.info("SAS-FIE UI v2026.08.17-2 cargado");
 
 function statusFromActivationValue(value) {
   return value === ACTIVATION_VALUE ? "online" : "offline";
