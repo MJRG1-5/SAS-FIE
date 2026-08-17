@@ -229,6 +229,7 @@ textarea {
 }
 
 .ok { color: var(--green) !important; }
+.sensor-active { color: var(--cyan) !important; }
 .warn { color: var(--yellow) !important; }
 .err { color: var(--red) !important; }
 .idle { color: var(--muted) !important; }
@@ -927,3 +928,122 @@ textarea {
   font-size: 9px;
   line-height: 1.4;
 }
+
+
+/* Alertas de pérdida de comunicación de nodos */
+.toast-container {
+  position: fixed;
+  top: 18px;
+  right: 18px;
+  z-index: 1000;
+  display: grid;
+  width: min(380px, calc(100vw - 36px));
+  gap: 10px;
+  pointer-events: none;
+}
+
+.system-toast {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) 26px;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 12px 12px 11px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 77, 109, 0.48);
+  border-radius: 13px;
+  background:
+    linear-gradient(135deg, rgba(255, 77, 109, 0.12), transparent 64%),
+    rgba(9, 22, 27, 0.98);
+  box-shadow:
+    0 16px 36px rgba(0, 0, 0, 0.34),
+    0 0 22px rgba(255, 77, 109, 0.08);
+  pointer-events: auto;
+  animation: toastEnter 180ms ease-out both;
+}
+
+.system-toast.is-leaving {
+  animation: toastLeave 180ms ease-in both;
+}
+
+.system-toast-icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid rgba(255, 77, 109, 0.55);
+  border-radius: 9px;
+  background: var(--red-soft);
+  color: var(--red);
+  font-size: 17px;
+  font-weight: 900;
+}
+
+.system-toast-content {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.system-toast-content strong {
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.system-toast-content span {
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.system-toast-close {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 19px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.system-toast-close:hover,
+.system-toast-close:focus-visible {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text);
+}
+
+@keyframes toastEnter {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) translateX(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) translateX(0);
+  }
+}
+
+@keyframes toastLeave {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+}
+
+@media (max-width: 640px) {
+  .toast-container {
+    top: 12px;
+    right: 12px;
+    width: calc(100vw - 24px);
+  }
+}
+

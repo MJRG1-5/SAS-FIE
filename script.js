@@ -13,6 +13,21 @@ const ALARM_ZONES = ["A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8"];
 const SENSOR_ZONES = ["S0"];
 const ZONES = [...ALARM_ZONES, ...SENSOR_ZONES];
 
+const NODE_NAMES = Object.freeze({
+  A1: "Alarma A1 · Centro de Cómputo",
+  A2: "Alarma A2 · Dirección",
+  A3: "Alarma A3 · Cubículos",
+  A4: "Alarma A4 · Lab. Instrumentación",
+  A5: "Alarma A5 · Cómputo Alterno",
+  A6: "Alarma A6 · Lab. Electrónica",
+  A7: "Alarma A7 · FIE planta alta",
+  A8: "Alarma A8 · FIE planta baja",
+  S0: "Sensor principal S0",
+});
+
+// Se inicializa en null para que el estado OFFLINE de arranque no genere toasts falsos.
+const nodeStatuses = new Map(ZONES.map((zone) => [zone, null]));
+
 // Tópico independiente para el label de Estado general.
 const GENERAL_STATUS_TOPIC = "alarma_sismica/estado_general";
 let generalSensorStatus = "offline";
@@ -20,7 +35,7 @@ const sessionStartedAt = Date.now();
 
 // Integración independiente con el Servicio Sismológico Nacional (SSN).
 // El navegador consulta un proxy local para evitar bloqueos CORS del RSS oficial.
-const SSN_FEED_PROXY_URL = "ssn-feed.php";
+const SSN_FEED_PROXY_URL = "/ssn-feed.php";
 const SSN_REFRESH_INTERVAL_MS = 5 * 60 * 1000;
 
 // Filtro geográfico del monitoreo externo.
@@ -364,7 +379,7 @@ async function updateLatestSsnEvent() {
   }
 }
 
-console.info("SAS-FIE UI v2026.08.17-4 cargado");
+console.info("SAS-FIE UI v2026.08.17-5 cargado");
 
 function statusFromActivationValue(value) {
   return value === ACTIVATION_VALUE ? "online" : "offline";
@@ -387,6 +402,60 @@ function statusFromGeneralValue(value) {
 function setText(elementId, value) {
   const element = document.getElementById(elementId);
   if (element) element.textContent = value;
+}
+
+function showSensorOfflineToast(nodeId) {
+  const container = document.getElementById("toastContainer");
+  if (!container) return;
+
+  // Evita duplicar simultáneamente la misma alerta.
+  const existing = container.querySelector(`[data-node-id="${nodeId}"]`);
+  if (existing) {
+    clearTimeout(Number(existing.dataset.timerId || 0));
+    existing.remove();
+  }
+
+  const toast = document.createElement("div");
+  toast.className = "system-toast system-toast-error";
+  toast.dataset.nodeId = nodeId;
+  toast.setAttribute("role", "alert");
+
+  const icon = document.createElement("span");
+  icon.className = "system-toast-icon";
+  icon.setAttribute("aria-hidden", "true");
+  icon.textContent = "!";
+
+  const content = document.createElement("div");
+  content.className = "system-toast-content";
+
+  const title = document.createElement("strong");
+  title.textContent = "Dispositivo fuera de línea";
+
+  const message = document.createElement("span");
+  message.textContent = `${NODE_NAMES[nodeId] || nodeId} dejó de responder.`;
+
+  content.append(title, message);
+
+  const closeButton = document.createElement("button");
+  closeButton.className = "system-toast-close";
+  closeButton.type = "button";
+  closeButton.setAttribute("aria-label", "Cerrar alerta");
+  closeButton.textContent = "×";
+
+  const removeToast = () => {
+    toast.classList.add("is-leaving");
+    window.setTimeout(() => toast.remove(), 180);
+  };
+
+  closeButton.addEventListener("click", removeToast);
+  toast.append(icon, content, closeButton);
+  container.prepend(toast);
+
+  // Mantiene un máximo razonable de alertas visibles.
+  [...container.querySelectorAll(".system-toast")].slice(5).forEach((item) => item.remove());
+
+  const timerId = window.setTimeout(removeToast, 6500);
+  toast.dataset.timerId = String(timerId);
 }
 
 function clearNodeHeartbeat(nodeId) {
@@ -428,9 +497,17 @@ function applyNodeValue(nodeId, value, updateUi = true) {
 }
 
 function setNodeStatus(nodeId, status, updateUi = true) {
+  const previousStatus = nodeStatuses.get(nodeId) ?? null;
   const isOnline = status === "online";
   const label = isOnline ? "ONLINE" : "OFFLINE";
   const statusClass = isOnline ? "ok" : "err";
+
+  // El toast solo aparece ante una caída real, nunca por el OFFLINE inicial.
+  if (previousStatus === "online" && status === "offline") {
+    showSensorOfflineToast(nodeId);
+  }
+
+  nodeStatuses.set(nodeId, status);
 
   // Nodo colocado sobre el plano.
   const node = document.getElementById(nodeId);
@@ -475,14 +552,14 @@ function setNodeStatus(nodeId, status, updateUi = true) {
 
 function updateS0Status(status) {
   const label = status === "online" ? "ONLINE" : "OFFLINE";
-  const statusClass = status === "online" ? "ok" : "err";
+  const statusClass = status === "online" ? "sensor-active" : "err";
 
   ["s0PanelStatus", "s0TooltipStatus", "s0SummaryStatus"].forEach((elementId) => {
     const element = document.getElementById(elementId);
     if (!element) return;
 
     element.textContent = label;
-    element.classList.remove("ok", "err");
+    element.classList.remove("ok", "sensor-active", "err");
     element.classList.add(statusClass);
   });
 }
