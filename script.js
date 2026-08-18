@@ -379,7 +379,7 @@ async function updateLatestSsnEvent() {
   }
 }
 
-console.info("SAS-FIE UI v2026.08.17-5 cargado");
+console.info("SAS-FIE UI v2026.08.18-1 cargado");
 
 function statusFromActivationValue(value) {
   return value === ACTIVATION_VALUE ? "online" : "offline";
@@ -451,8 +451,11 @@ function showSensorOfflineToast(nodeId) {
   toast.append(icon, content, closeButton);
   container.prepend(toast);
 
-  // Mantiene un máximo razonable de alertas visibles.
-  [...container.querySelectorAll(".system-toast")].slice(5).forEach((item) => item.remove());
+  // Permite mostrar simultáneamente una alerta por cada nodo del sistema
+  // (A1-A8 + S0). Esto evita perder A1-A4 cuando todos expiran a la vez.
+  [...container.querySelectorAll(".system-toast")]
+    .slice(ZONES.length)
+    .forEach((item) => item.remove());
 
   const timerId = window.setTimeout(removeToast, 6500);
   toast.dataset.timerId = String(timerId);
