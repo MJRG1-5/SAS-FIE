@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="#071419" />
   <title>SAS-FIE · Vibraciones del sensor S0</title>
+  <link rel="stylesheet" href="auth-ui.css?v=20260818-1" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <style>
     :root {
@@ -175,36 +176,84 @@
 </head>
 <body>
   <main class="window-shell">
-    <section id="loginGate" class="gate">
-      <form id="loginForm" class="login" autocomplete="off">
-        <p class="eyebrow">SAS-FIE · Sensor principal S0</p>
-        <h2>Validación de credenciales</h2>
-        <p class="lead">
-          Inicia sesión para visualizar la señal y ejecutar pruebas del sensor.
-          La sesión se comparte con la vista principal y expira tras 30 minutos de inactividad.
-        </p>
 
-        <label>
-          Usuario
-          <input name="username" type="text" autocomplete="username" required />
-        </label>
+    <section id="loginGate" class="auth-screen">
+      <div class="auth-shell">
+        <div class="auth-card">
+          <div class="auth-form-panel">
+            <form id="loginForm" class="auth-form" autocomplete="off">
+              <div id="usernameStep" class="auth-step">
+                <div class="auth-heading">
+                  <h2>Bienvenido</h2>
+                  <p>Ingresa tu nombre de usuario.</p>
+                </div>
 
-        <label>
-          Contraseña
-          <input name="password" type="password" autocomplete="current-password" required />
-        </label>
+                <div class="auth-field">
+                  <label for="authUsername">Usuario</label>
+                  <div class="auth-input-wrap">
+                    <span class="auth-input-icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8c0-3.3 3.13-6 7-6s7 2.7 7 6"/></svg>
+                    </span>
+                    <input id="authUsername" class="auth-input" name="username" type="text" autocomplete="username" placeholder="operador.sasfie" required />
+                  </div>
+                </div>
 
-        <p id="loginError" class="error" aria-live="polite"></p>
+                <p id="usernameError" class="auth-error" aria-live="polite"></p>
 
-        <div class="toolbar">
-          <button class="button" type="submit">Validar acceso</button>
-          <button class="button secondary" type="button" onclick="window.close()">Cancelar</button>
+                <div class="auth-actions">
+                  <button id="continueButton" class="auth-btn" type="button">
+                    <svg viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+                    Continuar
+                  </button>
+                </div>
+              </div>
+
+              <div id="passwordStep" class="auth-step" hidden>
+                <div class="auth-heading">
+                  <h2>Hola, <span id="validatedDisplayName">Operador</span></h2>
+                  <p>Ingresa tu contraseña.</p>
+                </div>
+
+                <div class="auth-field">
+                  <label for="authPassword">Contraseña</label>
+                  <div class="auth-input-wrap">
+                    <span class="auth-input-icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+                    </span>
+                    <input id="authPassword" class="auth-input" name="password" type="password" autocomplete="current-password" required />
+                    <button id="togglePassword" class="auth-password-toggle" type="button" aria-label="Mostrar contraseña">
+                      <svg viewBox="0 0 24 24"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/></svg>
+                    </button>
+                  </div>
+                </div>
+
+                <p id="passwordError" class="auth-error" aria-live="polite"></p>
+
+                <div class="auth-actions">
+                  <button id="backButton" class="auth-btn secondary" type="button">
+                    <svg viewBox="0 0 24 24"><path d="M19 12H5m6 6-6-6 6-6"/></svg>
+                    Volver
+                  </button>
+                  <button class="auth-btn" type="submit">
+                    <svg viewBox="0 0 24 24"><path d="M10 17l5-5-5-5m5 5H3m11-8h5a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-5"/></svg>
+                    Ingresar
+                  </button>
+                </div>
+              </div>
+
+              <p class="auth-demo-note">Acceso temporal de pruebas · la autenticación real se conectará posteriormente a la DB.</p>
+            </form>
+          </div>
+
+          <aside class="auth-brand-panel" aria-label="Identidad SAS-FIE">
+            <div class="auth-brand">
+              <div class="auth-brand-mark"><span>SAS</span></div>
+              <h3>SAS-FIE</h3>
+              <p>Monitoreo sísmico</p>
+            </div>
+          </aside>
         </div>
-
-        <p class="demo-note">
-          Modo temporal de integración: no se utilizan credenciales reales ni se almacena la contraseña.
-        </p>
-      </form>
+      </div>
     </section>
 
     <div id="monitorContent" hidden>
@@ -243,7 +292,7 @@
     </div>
   </main>
 
-  <script src="auth.js?v=20260818-1"></script>
+  <script src="auth.js?v=20260818-2"></script>
   <script>
     const loginGate = document.getElementById("loginGate");
     const monitorContent = document.getElementById("monitorContent");
@@ -251,6 +300,59 @@
     const loginError = document.getElementById("loginError");
     const userName = document.getElementById("userName");
     const testPill = document.getElementById("testPill");
+
+
+    let validatedUser = null;
+    const usernameStep = document.getElementById("usernameStep");
+    const passwordStep = document.getElementById("passwordStep");
+    const authUsername = document.getElementById("authUsername");
+    const authPassword = document.getElementById("authPassword");
+    const usernameError = document.getElementById("usernameError");
+    const passwordError = document.getElementById("passwordError");
+    const validatedDisplayName = document.getElementById("validatedDisplayName");
+
+    function showUsernameStep() {
+      validatedUser = null;
+      authPassword.value = "";
+      passwordError.textContent = "";
+      usernameStep.hidden = false;
+      passwordStep.hidden = true;
+      requestAnimationFrame(() => authUsername.focus());
+    }
+
+    function showPasswordStep(user) {
+      validatedUser = user;
+      usernameError.textContent = "";
+      validatedDisplayName.textContent = user.displayName || user.username;
+      usernameStep.hidden = true;
+      passwordStep.hidden = false;
+      requestAnimationFrame(() => authPassword.focus());
+    }
+
+    async function validateUsername() {
+      usernameError.textContent = "";
+      try {
+        const user = await window.SasFieAuth.validateUser(authUsername.value);
+        showPasswordStep(user);
+      } catch (error) {
+        usernameError.textContent = error.message || "No fue posible validar el usuario.";
+      }
+    }
+
+    document.getElementById("continueButton")?.addEventListener("click", validateUsername);
+    authUsername?.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        void validateUsername();
+      }
+    });
+    document.getElementById("backButton")?.addEventListener("click", showUsernameStep);
+    document.getElementById("togglePassword")?.addEventListener("click", () => {
+      const show = authPassword.type === "password";
+      authPassword.type = show ? "text" : "password";
+      document.getElementById("togglePassword").setAttribute("aria-label", show ? "Ocultar contraseña" : "Mostrar contraseña");
+      authPassword.focus();
+    });
 
     let chart = null;
     let testBurstUntil = 0;
@@ -331,6 +433,7 @@
         loginGate.hidden = false;
         monitorContent.hidden = true;
         testBurstUntil = 0;
+        if (usernameStep.hidden && !validatedUser) showUsernameStep();
         return;
       }
 
@@ -342,18 +445,22 @@
 
     loginForm.addEventListener("submit", async (event) => {
       event.preventDefault();
-      loginError.textContent = "";
-      const form = new FormData(loginForm);
+      passwordError.textContent = "";
+
+      if (!validatedUser) {
+        showUsernameStep();
+        return;
+      }
 
       try {
         await window.SasFieAuth.login(
-          form.get("username"),
-          form.get("password")
+          validatedUser.username,
+          authPassword.value
         );
-        loginForm.reset();
+        authPassword.value = "";
         renderAuth();
       } catch (error) {
-        loginError.textContent = error.message || "No fue posible iniciar sesión.";
+        passwordError.textContent = error.message || "No fue posible iniciar sesión.";
       }
     });
 

@@ -23,10 +23,20 @@
   const EXPIRATION_CHECK_MS = 15000;
 
   const API_ENDPOINTS = Object.freeze({
+    validateUser: "/api/auth/validate-user",
     login: "/api/auth/login",
     refresh: "/api/auth/refresh",
     logout: "/api/auth/logout",
     me: "/api/auth/me",
+  });
+
+  // Credencial EXCLUSIVAMENTE de demostración. No representa una cuenta real
+  // ni concede acceso a ningún servicio externo. Se eliminará al conectar la DB.
+  const MOCK_USER = Object.freeze({
+    id: "mock:operador.sasfie",
+    username: "operador.sasfie",
+    displayName: "Operador Demo",
+    password: "SAS-FIE2026!",
   });
 
   let session = null;
@@ -125,6 +135,50 @@
       .replace(/\b\p{L}/gu, (letter) => letter.toUpperCase());
   }
 
+  async function validateUser(username) {
+    const cleanUsername = String(username || "").trim();
+
+    if (!cleanUsername) {
+      throw new Error("Ingresa tu nombre de usuario.");
+    }
+
+    if (AUTH_MODE === "mock") {
+      if (cleanUsername.toLowerCase() !== MOCK_USER.username.toLowerCase()) {
+        throw new Error("No se encontró el usuario.");
+      }
+
+      return {
+        id: MOCK_USER.id,
+        username: MOCK_USER.username,
+        displayName: MOCK_USER.displayName,
+      };
+    }
+
+    const response = await fetch(API_ENDPOINTS.validateUser, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username: cleanUsername }),
+    });
+
+    if (!response.ok) {
+      throw new Error(
+        response.status === 404
+          ? "No se encontró el usuario."
+          : "No fue posible validar el usuario."
+      );
+    }
+
+    const data = await response.json();
+    const user = normalizeUser(data.user);
+
+    if (!user) {
+      throw new Error("La respuesta de validación no contiene un usuario válido.");
+    }
+
+    return user;
+  }
+
   async function login(username, password) {
     const cleanUsername = String(username || "").trim();
     const cleanPassword = String(password || "");
@@ -134,14 +188,20 @@
     }
 
     if (AUTH_MODE === "mock") {
-      // Prueba temporal: no se compara contra ninguna credencial real.
+      const userMatches = cleanUsername.toLowerCase() === MOCK_USER.username.toLowerCase();
+      const passwordMatches = cleanPassword === MOCK_USER.password;
+
+      if (!userMatches || !passwordMatches) {
+        throw new Error("Credenciales inválidas.");
+      }
+
       // La contraseña NO se conserva ni se escribe en localStorage.
       const now = Date.now();
       const nextSession = {
         user: {
-          id: `mock:${cleanUsername}`,
-          username: cleanUsername,
-          displayName: prettifyUsername(cleanUsername),
+          id: MOCK_USER.id,
+          username: MOCK_USER.username,
+          displayName: MOCK_USER.displayName,
         },
         createdAt: now,
         lastActivityAt: now,
@@ -376,6 +436,7 @@
     mode: AUTH_MODE,
     inactivityMs: INACTIVITY_MS,
     endpoints: API_ENDPOINTS,
+    validateUser,
     login,
     logout,
     refresh,
