@@ -379,7 +379,7 @@ async function updateLatestSsnEvent() {
   }
 }
 
-console.info("SAS-FIE UI v2026.08.18-2 cargado");
+console.info("SAS-FIE UI v2026.08.18-3 cargado");
 
 function statusFromActivationValue(value) {
   return value === ACTIVATION_VALUE ? "online" : "offline";
@@ -776,19 +776,66 @@ function connectMqtt() {
   });
 }
 
+function openCenteredWindow(url, name, preferredWidth, preferredHeight) {
+  const availableWidth = window.screen?.availWidth || preferredWidth;
+  const availableHeight = window.screen?.availHeight || preferredHeight;
+
+  const width = Math.min(preferredWidth, Math.max(480, availableWidth - 40));
+  const height = Math.min(preferredHeight, Math.max(420, availableHeight - 40));
+
+  // Centra respecto a la ventana del navegador actual. Esto funciona mejor
+  // que usar únicamente screen.width cuando hay más de un monitor.
+  const browserLeft = Number.isFinite(window.screenX)
+    ? window.screenX
+    : (window.screenLeft || 0);
+  const browserTop = Number.isFinite(window.screenY)
+    ? window.screenY
+    : (window.screenTop || 0);
+
+  const browserWidth = window.outerWidth || availableWidth;
+  const browserHeight = window.outerHeight || availableHeight;
+
+  const left = Math.max(
+    0,
+    Math.round(browserLeft + (browserWidth - width) / 2)
+  );
+  const top = Math.max(
+    0,
+    Math.round(browserTop + (browserHeight - height) / 2)
+  );
+
+  const popup = window.open(
+    url,
+    name,
+    [
+      `width=${Math.round(width)}`,
+      `height=${Math.round(height)}`,
+      `left=${left}`,
+      `top=${top}`,
+      "resizable=yes",
+      "scrollbars=yes"
+    ].join(",")
+  );
+
+  popup?.focus();
+  return popup;
+}
+
 function openVibrationsWindow() {
-  window.open(
+  openCenteredWindow(
     "vibrations.html",
     "VibrationsWindow",
-    "width=940,height=680,resizable=yes,scrollbars=yes"
+    980,
+    720
   );
 }
 
 function openAlarmControlWindow(nodeId) {
-  window.open(
+  openCenteredWindow(
     `alarm-control.html?node=${encodeURIComponent(nodeId)}`,
     `AlarmControl_${nodeId}`,
-    "width=680,height=650,resizable=yes,scrollbars=yes"
+    620,
+    560
   );
 }
 

@@ -24,7 +24,9 @@
     body {
       margin: 0;
       min-height: 100vh;
-      padding: 24px;
+      padding: 18px;
+      display: grid;
+      place-items: center;
       background:
         radial-gradient(circle at 80% 0%, rgba(34, 211, 238, 0.1), transparent 35%),
         var(--bg);
@@ -34,9 +36,16 @@
     button, input { font: inherit; }
     .window-shell {
       display: grid;
-      gap: 16px;
-      max-width: 1120px;
-      margin: 0 auto;
+      width: 100%;
+      max-width: 940px;
+      gap: 14px;
+      margin: auto;
+    }
+
+    #monitorContent {
+      display: grid;
+      gap: 14px;
+      width: 100%;
     }
     header {
       display: flex;
@@ -59,7 +68,7 @@
       letter-spacing: 0.12em;
       text-transform: uppercase;
     }
-    h1 { margin: 0; font-size: clamp(22px, 3vw, 32px); letter-spacing: -0.03em; }
+    h1 { margin: 0; font-size: clamp(21px, 2.6vw, 29px); line-height: 1.12; letter-spacing: -0.03em; }
     .live-pill, .user-pill {
       display: inline-flex;
       align-items: center;
@@ -84,14 +93,18 @@
       color: var(--muted);
     }
     .chart-card {
-      min-height: 430px;
-      padding: 18px;
+      min-height: 0;
+      padding: 16px;
       border: 1px solid var(--line);
       border-radius: 18px;
       background: var(--surface);
       box-shadow: 0 20px 48px rgba(0, 0, 0, 0.25);
     }
-    .chart-wrap { position: relative; height: min(60vh, 500px); min-height: 340px; }
+    .chart-wrap {
+      position: relative;
+      height: clamp(300px, 49vh, 430px);
+      min-height: 300px;
+    }
     .toolbar {
       display: flex;
       flex-wrap: wrap;
@@ -121,18 +134,20 @@
       font-size: 10px;
     }
     .gate {
-      min-height: 520px;
+      min-height: 350px;
+      padding: 22px;
       display: grid;
       place-items: center;
       border: 1px solid var(--line);
       border-radius: 18px;
       background: var(--surface);
+      box-shadow: 0 20px 48px rgba(0, 0, 0, 0.22);
     }
     .login {
-      width: min(390px, calc(100% - 32px));
+      width: min(420px, 100%);
     }
-    .login h2 { margin: 0 0 6px; font-size: 19px; }
-    .lead { margin: 0 0 16px; color: var(--muted); font-size: 11px; line-height: 1.55; }
+    .login h2 { margin: 0 0 5px; font-size: 18px; }
+    .lead { margin: 0 0 13px; color: var(--muted); font-size: 10.5px; line-height: 1.5; }
     label { display: grid; gap: 5px; margin-top: 11px; color: var(--muted); font-size: 10px; font-weight: 700; }
     input {
       width: 100%;
@@ -207,10 +222,23 @@
 
     [hidden] { display: none !important; }
     @media (max-width: 620px) {
-      body { padding: 16px; }
-      header, footer { align-items: flex-start; flex-direction: column; }
+      body { padding: 10px; }
+      .window-shell,
+      #monitorContent { gap: 10px; }
+      header, footer {
+        align-items: flex-start;
+        flex-direction: column;
+      }
       .header-actions { justify-content: flex-start; }
-      .chart-card { padding: 12px; }
+      .chart-card { padding: 11px; }
+      .chart-wrap {
+        height: 330px;
+        min-height: 280px;
+      }
+      .gate {
+        min-height: 0;
+        padding: 18px 15px;
+      }
     }
   </style>
 </head>
