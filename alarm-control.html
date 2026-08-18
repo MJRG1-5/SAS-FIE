@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#071419" />
+  <title>SAS-FIE · Control de alarma</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #061014;
+      --surface: #0d1c22;
+      --surface2: #102127;
+      --line: rgba(143, 212, 224, .16);
+      --text: #edf8fa;
+      --muted: #8faeb5;
+      --cyan: #22d3ee;
+      --green: #2de38b;
+      --red: #ff4d6d;
+      --yellow: #f7c948;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      padding: 22px;
+      background:
+        radial-gradient(circle at 80% 0%, rgba(34, 211, 238, .1), transparent 34%),
+        var(--bg);
+      color: var(--text);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    button, input { font: inherit; }
+    .shell {
+      display: grid;
+      gap: 15px;
+      max-width: 720px;
+      margin: 0 auto;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      gap: 14px;
+      align-items: center;
+    }
+    .eyebrow {
+      margin: 0 0 3px;
+      color: var(--cyan);
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    h1 { margin: 0; font-size: 26px; }
+    .user-chip {
+      padding: 8px 10px;
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      color: var(--muted);
+      font-size: 10px;
+      white-space: nowrap;
+    }
+    .user-chip strong { color: var(--text); }
+    .card {
+      padding: 18px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: var(--surface);
+      box-shadow: 0 18px 44px rgba(0,0,0,.24);
+    }
+    .gate {
+      min-height: 390px;
+      display: grid;
+      place-items: center;
+    }
+    .login {
+      width: min(100%, 390px);
+    }
+    .login h2, .control h2 { margin: 0 0 6px; font-size: 18px; }
+    .lead {
+      margin: 0 0 17px;
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.55;
+    }
+    label {
+      display: grid;
+      gap: 5px;
+      margin-top: 11px;
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 700;
+    }
+    input {
+      width: 100%;
+      padding: 10px 11px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      outline: none;
+      background: #08171c;
+      color: var(--text);
+    }
+    input:focus { border-color: rgba(34,211,238,.55); }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 9px;
+      margin-top: 16px;
+    }
+    .button {
+      min-height: 38px;
+      padding: 8px 12px;
+      border: 1px solid rgba(34,211,238,.32);
+      border-radius: 10px;
+      background: rgba(34,211,238,.1);
+      color: var(--cyan);
+      font-weight: 800;
+      font-size: 10px;
+      cursor: pointer;
+    }
+    .button.secondary {
+      border-color: var(--line);
+      background: rgba(255,255,255,.035);
+      color: var(--muted);
+    }
+    .button.danger {
+      border-color: rgba(255,77,109,.32);
+      background: rgba(255,77,109,.09);
+      color: var(--red);
+    }
+    .error {
+      min-height: 17px;
+      margin: 9px 0 0;
+      color: var(--red);
+      font-size: 10px;
+    }
+    .demo-note {
+      margin-top: 14px;
+      padding: 10px;
+      border: 1px solid rgba(247,201,72,.2);
+      border-radius: 10px;
+      background: rgba(247,201,72,.06);
+      color: #d9c985;
+      font-size: 9px;
+      line-height: 1.5;
+    }
+    .status-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin: 15px 0;
+    }
+    .status-box {
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--surface2);
+    }
+    .status-box span, .status-box strong { display: block; }
+    .status-box span { color: var(--muted); font-size: 9px; }
+    .status-box strong { margin-top: 4px; font-size: 12px; }
+    .test-state {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      margin-top: 4px;
+      color: var(--green);
+      font-size: 10px;
+      font-weight: 800;
+    }
+    .test-state::before {
+      content: "";
+      width: 7px; height: 7px; border-radius: 50%;
+      background: currentColor; box-shadow: 0 0 10px currentColor;
+    }
+    [hidden] { display: none !important; }
+    footer {
+      color: var(--muted);
+      font-size: 9px;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header>
+      <div>
+        <p class="eyebrow">SAS-FIE · Acceso protegido</p>
+        <h1 id="pageTitle">Control de alarma</h1>
+      </div>
+      <div id="userChip" class="user-chip" hidden>
+        Operador: <strong id="userName"></strong>
+      </div>
+    </header>
+
+    <section id="loginGate" class="card gate">
+      <form id="loginForm" class="login" autocomplete="off">
+        <h2>Validación de credenciales</h2>
+        <p class="lead">
+          Inicia sesión para acceder a las funciones de prueba de esta alarma.
+          La sesión se comparte con SAS-FIE y expira después de 30 minutos de inactividad.
+        </p>
+
+        <label>
+          Usuario
+          <input id="username" name="username" type="text" autocomplete="username" required />
+        </label>
+
+        <label>
+          Contraseña
+          <input id="password" name="password" type="password" autocomplete="current-password" required />
+        </label>
+
+        <p id="loginError" class="error" aria-live="polite"></p>
+
+        <div class="actions">
+          <button class="button" type="submit">Validar acceso</button>
+          <button class="button secondary" type="button" onclick="window.close()">Cancelar</button>
+        </div>
+
+        <p class="demo-note">
+          Modo temporal de integración: no se utilizan credenciales reales ni se almacena la contraseña.
+          Cuando se conecte el backend, esta misma pantalla utilizará la API de autenticación.
+        </p>
+      </form>
+    </section>
+
+    <section id="controlPanel" class="card control" hidden>
+      <h2 id="alarmTitle">Alarma</h2>
+      <p class="lead">
+        Panel de pruebas autorizado. La prueba actual es local en el navegador y no envía órdenes al hardware.
+      </p>
+
+      <div class="status-grid">
+        <div class="status-box">
+          <span>Nodo</span>
+          <strong id="alarmNode">--</strong>
+        </div>
+        <div class="status-box">
+          <span>Sesión</span>
+          <strong>Autorizada</strong>
+        </div>
+      </div>
+
+      <div id="soundState" class="test-state" hidden>PRUEBA DE SONIDO ACTIVA</div>
+
+      <div class="actions">
+        <button id="startSoundTest" class="button" type="button">Iniciar prueba de sonido</button>
+        <button id="stopSoundTest" class="button secondary" type="button" disabled>Detener prueba</button>
+        <button id="logoutButton" class="button danger" type="button">Cerrar sesión</button>
+      </div>
+
+      <p class="demo-note">
+        Integración futura: el botón de prueba podrá invocar un endpoint autorizado del backend
+        (por ejemplo <code>POST /api/alarms/{id}/test</code>) después de validar la sesión.
+      </p>
+    </section>
+
+    <footer>SAS-FIE · Control autorizado de alarmas distribuidas</footer>
+  </main>
+
+  <script src="auth.js?v=20260818-1"></script>
+  <script>
+    const ALARM_NAMES = {
+      A1: "Centro de Cómputo",
+      A2: "Dirección",
+      A3: "Cubículos",
+      A4: "Lab. Instrumentación",
+      A5: "Cómputo Alterno",
+      A6: "Lab. Electrónica",
+      A7: "FIE · Planta alta",
+      A8: "FIE · Planta baja",
+    };
+
+    const params = new URLSearchParams(window.location.search);
+    const nodeId = String(params.get("node") || "").toUpperCase();
+    const validNode = Object.prototype.hasOwnProperty.call(ALARM_NAMES, nodeId);
+
+    const pageTitle = document.getElementById("pageTitle");
+    const alarmTitle = document.getElementById("alarmTitle");
+    const alarmNode = document.getElementById("alarmNode");
+    const loginGate = document.getElementById("loginGate");
+    const controlPanel = document.getElementById("controlPanel");
+    const userChip = document.getElementById("userChip");
+    const userName = document.getElementById("userName");
+    const loginForm = document.getElementById("loginForm");
+    const loginError = document.getElementById("loginError");
+    const startButton = document.getElementById("startSoundTest");
+    const stopButton = document.getElementById("stopSoundTest");
+    const soundState = document.getElementById("soundState");
+
+    let audioContext = null;
+    let oscillator = null;
+    let gain = null;
+    let toneTimer = null;
+    let toneStep = false;
+
+    function stopSoundTest() {
+      if (toneTimer) {
+        clearInterval(toneTimer);
+        toneTimer = null;
+      }
+
+      try { oscillator?.stop(); } catch {}
+
+      oscillator = null;
+      gain = null;
+      soundState.hidden = true;
+      startButton.disabled = false;
+      stopButton.disabled = true;
+    }
+
+    async function startSoundTest() {
+      stopSoundTest();
+
+      audioContext = audioContext || new (window.AudioContext || window.webkitAudioContext)();
+      await audioContext.resume();
+
+      oscillator = audioContext.createOscillator();
+      gain = audioContext.createGain();
+
+      oscillator.type = "square";
+      oscillator.frequency.value = 740;
+      gain.gain.value = 0.035;
+
+      oscillator.connect(gain);
+      gain.connect(audioContext.destination);
+      oscillator.start();
+
+      toneTimer = setInterval(() => {
+        toneStep = !toneStep;
+        oscillator.frequency.setValueAtTime(
+          toneStep ? 880 : 740,
+          audioContext.currentTime
+        );
+      }, 320);
+
+      soundState.hidden = false;
+      startButton.disabled = true;
+      stopButton.disabled = false;
+
+      // Corte de seguridad: una prueba local nunca queda sonando indefinidamente.
+      setTimeout(stopSoundTest, 8000);
+    }
+
+    function renderAuth() {
+      const session = window.SasFieAuth.getSession();
+
+      if (!session) {
+        stopSoundTest();
+        loginGate.hidden = false;
+        controlPanel.hidden = true;
+        userChip.hidden = true;
+        return;
+      }
+
+      loginGate.hidden = true;
+      controlPanel.hidden = false;
+      userChip.hidden = false;
+      userName.textContent = session.user.displayName || session.user.username;
+    }
+
+    if (!validNode) {
+      pageTitle.textContent = "Alarma no válida";
+      loginGate.innerHTML = "<p class='lead'>No se proporcionó un identificador de alarma válido.</p>";
+    } else {
+      pageTitle.textContent = `Control · ${nodeId}`;
+      alarmTitle.textContent = `Alarma ${nodeId} · ${ALARM_NAMES[nodeId]}`;
+      alarmNode.textContent = nodeId;
+    }
+
+    loginForm?.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      loginError.textContent = "";
+
+      const form = new FormData(loginForm);
+
+      try {
+        await window.SasFieAuth.login(
+          form.get("username"),
+          form.get("password")
+        );
+
+        loginForm.reset();
+        renderAuth();
+      } catch (error) {
+        loginError.textContent = error.message || "No fue posible iniciar sesión.";
+      }
+    });
+
+    startButton?.addEventListener("click", startSoundTest);
+    stopButton?.addEventListener("click", stopSoundTest);
+
+    document.getElementById("logoutButton")?.addEventListener("click", async () => {
+      stopSoundTest();
+      await window.SasFieAuth.logout("manual");
+    });
+
+    window.addEventListener("sasfie:auth-ready", renderAuth);
+    window.addEventListener("sasfie:auth-changed", renderAuth);
+    window.addEventListener("beforeunload", stopSoundTest);
+
+    renderAuth();
+  </script>
+</body>
+</html>

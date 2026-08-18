@@ -643,7 +643,7 @@ textarea {
   font-weight: 900;
   line-height: var(--node-size);
   text-align: center;
-  cursor: help;
+  cursor: pointer;
   transform: translate(-50%, -50%);
   isolation: isolate;
 }
@@ -1047,3 +1047,113 @@ textarea {
   }
 }
 
+
+
+/* Sesión de operador */
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex: 0 0 auto;
+}
+
+.session-user {
+  display: grid;
+  grid-template-columns: 34px minmax(0, auto) auto;
+  align-items: center;
+  gap: 9px;
+  min-height: 54px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: rgba(13, 28, 34, 0.78);
+  box-shadow: var(--shadow);
+}
+
+.session-user.authenticated {
+  border-color: rgba(34, 211, 238, 0.3);
+}
+
+.session-user-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid rgba(34, 211, 238, 0.28);
+  border-radius: 10px;
+  background: var(--cyan-soft);
+  color: var(--cyan);
+}
+
+.session-user-icon svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.session-user-copy {
+  display: grid;
+  min-width: 88px;
+}
+
+.session-user-copy small {
+  color: var(--muted);
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.session-user-copy strong {
+  overflow: hidden;
+  max-width: 150px;
+  color: var(--text);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.session-logout {
+  padding: 6px 8px;
+  border: 1px solid rgba(255, 77, 109, 0.28);
+  border-radius: 8px;
+  background: rgba(255, 77, 109, 0.08);
+  color: var(--red);
+  font-size: 9px;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.session-logout:hover,
+.session-logout:focus-visible {
+  background: rgba(255, 77, 109, 0.14);
+}
+
+@media (max-width: 1040px) {
+  .topbar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .topbar-actions {
+    width: 100%;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 560px) {
+  .session-user {
+    width: 100%;
+    grid-template-columns: 34px minmax(0, 1fr) auto;
+  }
+
+  .connection-summary {
+    width: 100%;
+  }
+}

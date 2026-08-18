@@ -379,7 +379,7 @@ async function updateLatestSsnEvent() {
   }
 }
 
-console.info("SAS-FIE UI v2026.08.18-1 cargado");
+console.info("SAS-FIE UI v2026.08.18-2 cargado");
 
 function statusFromActivationValue(value) {
   return value === ACTIVATION_VALUE ? "online" : "offline";
@@ -777,21 +777,90 @@ function connectMqtt() {
 }
 
 function openVibrationsWindow() {
-  window.open("vibrations.html", "VibrationsWindow", "width=800,height=500");
+  window.open(
+    "vibrations.html",
+    "VibrationsWindow",
+    "width=940,height=680,resizable=yes,scrollbars=yes"
+  );
 }
 
-const sensorNode = document.getElementById("S0");
-if (sensorNode) {
-  sensorNode.addEventListener("click", openVibrationsWindow);
-  sensorNode.addEventListener("keydown", (event) => {
-    if (event.key === "Enter" || event.key === " ") {
+function openAlarmControlWindow(nodeId) {
+  window.open(
+    `alarm-control.html?node=${encodeURIComponent(nodeId)}`,
+    `AlarmControl_${nodeId}`,
+    "width=680,height=650,resizable=yes,scrollbars=yes"
+  );
+}
+
+function openNodeControl(nodeId) {
+  if (nodeId === "S0") {
+    openVibrationsWindow();
+    return;
+  }
+
+  if (ALARM_ZONES.includes(nodeId)) {
+    openAlarmControlWindow(nodeId);
+  }
+}
+
+function bindSecureNodeAccess() {
+  ZONES.forEach((nodeId) => {
+    const node = document.getElementById(nodeId);
+    if (!node) return;
+
+    node.addEventListener("dblclick", (event) => {
       event.preventDefault();
-      openVibrationsWindow();
-    }
+      openNodeControl(nodeId);
+    });
+
+    // Alternativa accesible por teclado.
+    node.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        openNodeControl(nodeId);
+      }
+    });
+  });
+}
+
+function updateSessionUser(session = window.SasFieAuth?.getSession?.() || null) {
+  const userName = document.getElementById("sessionUserName");
+  const logoutButton = document.getElementById("sessionLogoutButton");
+  const sessionUser = document.getElementById("sessionUser");
+
+  if (!userName || !logoutButton || !sessionUser) return;
+
+  if (session?.user) {
+    userName.textContent = session.user.displayName || session.user.username;
+    logoutButton.hidden = false;
+    sessionUser.classList.add("authenticated");
+  } else {
+    userName.textContent = "Sin sesión";
+    logoutButton.hidden = true;
+    sessionUser.classList.remove("authenticated");
+  }
+}
+
+function initializeSessionUi() {
+  updateSessionUser();
+
+  window.addEventListener("sasfie:auth-ready", (event) => {
+    updateSessionUser(event.detail?.session || null);
+  });
+
+  window.addEventListener("sasfie:auth-changed", (event) => {
+    updateSessionUser(event.detail?.session || null);
+  });
+
+  const logoutButton = document.getElementById("sessionLogoutButton");
+  logoutButton?.addEventListener("click", async () => {
+    await window.SasFieAuth?.logout?.("manual");
   });
 }
 
 // Estado seguro de arranque: ningún mensaje recibido = todo OFFLINE.
+bindSecureNodeAccess();
+initializeSessionUi();
 initializeAllNodesOffline();
 updateSessionUptime();
 setInterval(updateSessionUptime, 1000);

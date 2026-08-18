@@ -40,7 +40,7 @@
           <div><dt>WiFi RSSI</dt><dd>-62 dBm</dd></div>
           <div><dt>Latencia</dt><dd>45 ms</dd></div>
         </dl>
-        <p class="card-hint">Selecciona S0 en el plano para abrir la gráfica de vibraciones.</p>
+        <p class="card-hint">Haz doble clic en S0 para validar el acceso y abrir la gráfica de vibraciones.</p>
       </section>
 
       <section class="side-section" aria-labelledby="event-title">
@@ -84,11 +84,28 @@
           <h1>Sistema Distribuido de Alerta Sísmica</h1>
           <p class="topbar-subtitle">Monitoreo en tiempo real de sensores sísmicos y alarmas IP distribuidas</p>
         </div>
-        <div class="connection-summary" aria-label="Estado de conexión MQTT">
-          <span id="mqttHeaderDot" class="connection-dot warn" aria-hidden="true"></span>
-          <div>
-            <small>Enlace MQTT</small>
-            <strong id="mqttHeaderStatus">Conectando</strong>
+        <div class="topbar-actions">
+          <div id="sessionUser" class="session-user" aria-label="Sesión de operador">
+            <span class="session-user-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" focusable="false">
+                <path d="M12 12a4.25 4.25 0 1 0 0-8.5 4.25 4.25 0 0 0 0 8.5Zm-7 8.5c0-3.45 3.13-6.25 7-6.25s7 2.8 7 6.25"/>
+              </svg>
+            </span>
+            <div class="session-user-copy">
+              <small>Operador</small>
+              <strong id="sessionUserName">Sin sesión</strong>
+            </div>
+            <button id="sessionLogoutButton" class="session-logout" type="button" hidden>
+              Cerrar sesión
+            </button>
+          </div>
+
+          <div class="connection-summary" aria-label="Estado de conexión MQTT">
+            <span id="mqttHeaderDot" class="connection-dot warn" aria-hidden="true"></span>
+            <div>
+              <small>Enlace MQTT</small>
+              <strong id="mqttHeaderStatus">Conectando</strong>
+            </div>
           </div>
         </div>
       </header>
@@ -99,93 +116,101 @@
             <p class="eyebrow">Plano interactivo</p>
             <h2 id="map-title">Ubicación de sensores y alarmas</h2>
           </div>
-          <p class="map-help">Pasa el cursor sobre un nodo para consultar sus datos.</p>
+          <p class="map-help">Pasa el cursor para consultar datos · doble clic para acceder a controles.</p>
         </div>
 
         <div class="map-viewport">
           <div class="map-surface" id="mapSurface">
             <img src="assets/plano.png" alt="Plano de la Facultad de Ingeniería Electromecánica con la ubicación de los sensores" />
 
-            <div class="node offline" id="A1" style="left:45.38%; top:20.5%;" tabindex="0" aria-label="Alarma A1, Centro de Cómputo">
+            <div class="node offline" id="A1" role="button" style="left:45.38%; top:20.5%;" tabindex="0" aria-label="Alarma A1, Centro de Cómputo">
               <span class="node-label">A1</span>
               <div class="tooltip" role="tooltip">
                 <strong>Alarma distribuida A1</strong>
                 <span>Centro de Cómputo</span>
                 <span>Estado: <b class="tooltip-status err">OFFLINE</b></span>
+                <em>Doble clic para validar acceso</em>
               </div>
             </div>
 
-            <div class="node offline" id="A2" style="left:50%; top:20.5%;" tabindex="0" aria-label="Alarma A2, Dirección">
+            <div class="node offline" id="A2" role="button" style="left:50%; top:20.5%;" tabindex="0" aria-label="Alarma A2, Dirección">
               <span class="node-label">A2</span>
               <div class="tooltip" role="tooltip">
                 <strong>Alarma distribuida A2</strong>
                 <span>Dirección</span>
                 <span>Estado: <b class="tooltip-status err">OFFLINE</b></span>
+                <em>Doble clic para validar acceso</em>
               </div>
             </div>
 
-            <div class="node offline" id="A3" style="left:53.85%; top:20.5%;" tabindex="0" aria-label="Alarma A3, Cubículos">
+            <div class="node offline" id="A3" role="button" style="left:53.85%; top:20.5%;" tabindex="0" aria-label="Alarma A3, Cubículos">
               <span class="node-label">A3</span>
               <div class="tooltip" role="tooltip">
                 <strong>Alarma distribuida A3</strong>
                 <span>Cubículos</span>
                 <span>Estado: <b class="tooltip-status err">OFFLINE</b></span>
+                <em>Doble clic para validar acceso</em>
               </div>
             </div>
 
-            <div class="node offline" id="A4" style="left:57.69%; top:37.5%;" tabindex="0" aria-label="Alarma A4, Laboratorio de Instrumentación">
+            <div class="node offline" id="A4" role="button" style="left:57.69%; top:37.5%;" tabindex="0" aria-label="Alarma A4, Laboratorio de Instrumentación">
               <span class="node-label">A4</span>
               <div class="tooltip" role="tooltip">
                 <strong>Alarma distribuida A4</strong>
                 <span>Lab. Instrumentación</span>
                 <span>Estado: <b class="tooltip-status err">OFFLINE</b></span>
+                <em>Doble clic para validar acceso</em>
               </div>
             </div>
 
-            <div class="node offline" id="A5" style="left:69.23%; top:37.5%;" tabindex="0" aria-label="Alarma A5, Cómputo Alterno">
+            <div class="node offline" id="A5" role="button" style="left:69.23%; top:37.5%;" tabindex="0" aria-label="Alarma A5, Cómputo Alterno">
               <span class="node-label">A5</span>
               <div class="tooltip" role="tooltip">
                 <strong>Alarma distribuida A5</strong>
                 <span>Cómputo Alterno</span>
                 <span>Estado: <b class="tooltip-status err">OFFLINE</b></span>
+                <em>Doble clic para validar acceso</em>
               </div>
             </div>
 
-            <div class="node offline" id="A6" style="left:46.15%; top:37.5%;" tabindex="0" aria-label="Alarma A6, Laboratorio de Electrónica">
+            <div class="node offline" id="A6" role="button" style="left:46.15%; top:37.5%;" tabindex="0" aria-label="Alarma A6, Laboratorio de Electrónica">
               <span class="node-label">A6</span>
               <div class="tooltip" role="tooltip">
                 <strong>Alarma distribuida A6</strong>
                 <span>Lab. Electrónica</span>
                 <span>Estado: <b class="tooltip-status err">OFFLINE</b></span>
+                <em>Doble clic para validar acceso</em>
               </div>
             </div>
 
-            <div class="node offline" id="A7" style="left:54.62%; top:55.2%;" tabindex="0" aria-label="Alarma A7, FIE planta alta">
+            <div class="node offline" id="A7" role="button" style="left:54.62%; top:55.2%;" tabindex="0" aria-label="Alarma A7, FIE planta alta">
               <span class="node-label">A7</span>
               <div class="tooltip" role="tooltip">
                 <strong>Alarma distribuida A7</strong>
                 <span>FIE · Planta alta</span>
                 <span>Estado: <b class="tooltip-status err">OFFLINE</b></span>
+                <em>Doble clic para validar acceso</em>
               </div>
             </div>
 
-            <div class="node offline" id="A8" style="left:54.62%; top:63.1%;" tabindex="0" aria-label="Alarma A8, FIE planta baja">
+            <div class="node offline" id="A8" role="button" style="left:54.62%; top:63.1%;" tabindex="0" aria-label="Alarma A8, FIE planta baja">
               <span class="node-label">A8</span>
               <div class="tooltip" role="tooltip">
                 <strong>Alarma distribuida A8</strong>
                 <span>FIE · Planta baja</span>
                 <span>Estado: <b class="tooltip-status err">OFFLINE</b></span>
+                <em>Doble clic para validar acceso</em>
               </div>
             </div>
 
-            <div class="node sensor offline" id="S0" style="left:66.92%; top:31%;" tabindex="0" role="button" aria-label="Abrir gráfica del sensor sísmico S0">
+            <div class="node sensor offline" id="S0" style="left:66.92%; top:31%;" tabindex="0" role="button" aria-label="Doble clic para acceder al sensor sísmico S0">
               <span class="node-label">S0</span>
               <div class="tooltip" role="tooltip">
                 <strong>Sensor sísmico S0</strong>
                 <span>Estado: <b id="s0TooltipStatus" class="tooltip-status err">OFFLINE</b></span>
                 <span>RSSI: -62 dBm · Latencia: 45 ms</span>
                 <span>Heartbeat: 2 s</span>
-                <em>Haz clic para ver vibraciones</em>
+                <em>Doble clic para validar acceso</em>
               </div>
             </div>
           </div>
@@ -208,6 +233,7 @@
   ></div>
 
   <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
-  <script src="script.js?v=20260818-1"></script>
+  <script src="auth.js?v=20260818-1"></script>
+  <script src="script.js?v=20260818-2"></script>
 </body>
 </html>
