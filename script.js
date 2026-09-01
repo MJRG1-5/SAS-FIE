@@ -823,7 +823,7 @@ function openCenteredWindow(url, name, preferredWidth, preferredHeight) {
 
 function openVibrationsWindow() {
   openCenteredWindow(
-    "vibrations.html",
+    "vibrations.html?v=20260901-1",
     "VibrationsWindow",
     980,
     720
@@ -832,7 +832,7 @@ function openVibrationsWindow() {
 
 function openAlarmControlWindow(nodeId) {
   openCenteredWindow(
-    `alarm-control.html?node=${encodeURIComponent(nodeId)}`,
+    `alarm-control.html?node=${encodeURIComponent(nodeId)}&v=20260901-1`,
     `AlarmControl_${nodeId}`,
     620,
     560
