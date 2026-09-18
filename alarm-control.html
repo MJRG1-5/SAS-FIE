@@ -154,7 +154,7 @@
     }
     .status-grid {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 10px;
       margin: 15px 0;
     }
@@ -274,7 +274,7 @@
               name="username"
               type="text"
               autocomplete="username"
-              placeholder="operador.sasfie"
+              placeholder="alarma_sismica"
               required
             />
           </label>
@@ -335,7 +335,7 @@
     <section id="controlPanel" class="card control" hidden>
       <h2 id="alarmTitle">Alarma</h2>
       <p class="lead">
-        Panel de pruebas autorizado. La prueba actual es local en el navegador y no envía órdenes al hardware.
+        Panel de pruebas autorizado. Los botones envían órdenes MQTT al hardware de la alarma seleccionada.
       </p>
 
       <div class="status-grid">
@@ -346,6 +346,11 @@
         <div class="status-box">
           <span>Sesión</span>
           <strong>Autorizada</strong>
+        </div>
+
+        <div class="status-box">
+          <span>MQTT control</span>
+          <strong id="mqttControlStatus">Desconectado</strong>
         </div>
       </div>
 
@@ -358,16 +363,17 @@
       </div>
 
       <p class="demo-note">
-        Integración futura: el botón de prueba podrá invocar un endpoint autorizado del backend
-        (por ejemplo <code>POST /api/alarms/{id}/test</code>) después de validar la sesión.
+        Orden MQTT: <code id="soundCommandTopic">alarma_sismica/comando/--/sonido</code>.
+        Payloads: <code>ON</code> / <code>OFF</code> · QoS 1 · retain desactivado · corte automático a los 8 s.
       </p>
     </section>
 
     <footer>SAS-FIE · Control autorizado de alarmas distribuidas</footer>
   </main>
 
-  <script src="auth.js?v=20260818-2"></script>
-  <script>
+<script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+<script src="auth.js?v=20260918-1"></script>
+<script>
     const ALARM_NAMES = {
       A1: "Centro de Cómputo",
       A2: "Dirección",
@@ -453,76 +459,239 @@
       authPassword.focus();
     });
 
-    let audioContext = null;
-    let oscillator = null;
-    let gain = null;
-    let toneTimer = null;
-    let toneStep = false;
+    const MQTT_HOST = "ws://148.213.117.102:9001/mqtt";
+    const MQTT_USER = "alarma_sismica";
+    const MQTT_PASS = "qwerty";
 
-    function stopSoundTest() {
-      if (toneTimer) {
-        clearInterval(toneTimer);
-        toneTimer = null;
+    const SOUND_COMMAND_PREFIX = "alarma_sismica/comando";
+    const SOUND_TEST_TIMEOUT_MS = 8_000;
+
+    const mqttControlStatus = document.getElementById("mqttControlStatus");
+    const soundCommandTopic = document.getElementById("soundCommandTopic");
+
+    let mqttClient = null;
+    let mqttConnected = false;
+
+    let soundTestActive = false;
+    let soundTestTimer = null;
+
+    function getSoundCommandTopic() {
+      return `${SOUND_COMMAND_PREFIX}/${nodeId}/sonido`;
+    }
+
+    function renderSoundControls() {
+      soundState.hidden = !soundTestActive;
+
+      startButton.disabled =
+        !mqttConnected || soundTestActive;
+
+      stopButton.disabled =
+        !mqttConnected || !soundTestActive;
+    }
+
+    function setMqttControlStatus(text) {
+      if (mqttControlStatus) {
+        mqttControlStatus.textContent = text;
       }
 
-      try { oscillator?.stop(); } catch {}
+      renderSoundControls();
+    }
 
-      oscillator = null;
-      gain = null;
-      soundState.hidden = true;
-      startButton.disabled = false;
-      stopButton.disabled = true;
+    function connectControlMqtt() {
+      if (!validNode || mqttClient) {
+        return;
+      }
+
+      if (typeof mqtt === "undefined") {
+        setMqttControlStatus("MQTT.js no disponible");
+
+        console.error(
+          "MQTT.js no cargó en el panel de control."
+        );
+
+        return;
+      }
+
+      setMqttControlStatus("Conectando");
+
+      mqttClient = mqtt.connect(MQTT_HOST, {
+        username: MQTT_USER,
+        password: MQTT_PASS,
+        reconnectPeriod: 2000,
+        connectTimeout: 5000,
+        clean: true,
+      });
+
+      mqttClient.on("connect", () => {
+        mqttConnected = true;
+
+        setMqttControlStatus("Conectado");
+
+        console.log(
+          `MQTT control conectado · ${getSoundCommandTopic()}`
+        );
+      });
+
+      mqttClient.on("reconnect", () => {
+        mqttConnected = false;
+        setMqttControlStatus("Reconectando");
+      });
+
+      mqttClient.on("offline", () => {
+        mqttConnected = false;
+
+        if (soundTestActive) {
+          void stopSoundTest({ publish: false });
+        }
+
+        setMqttControlStatus("Sin conexión");
+      });
+
+      mqttClient.on("close", () => {
+        mqttConnected = false;
+
+        if (soundTestActive) {
+          void stopSoundTest({ publish: false });
+        }
+
+        setMqttControlStatus("Desconectado");
+      });
+
+      mqttClient.on("error", (error) => {
+        mqttConnected = false;
+
+        setMqttControlStatus("Error");
+
+        console.error(
+          "Error MQTT en control de alarma:",
+          error
+        );
+      });
+    }
+
+    function disconnectControlMqtt() {
+      mqttConnected = false;
+
+      if (mqttClient) {
+        mqttClient.end(true);
+        mqttClient = null;
+      }
+
+      setMqttControlStatus("Desconectado");
+    }
+
+    function publishSoundCommand(command) {
+      return new Promise((resolve, reject) => {
+        if (!mqttClient || !mqttConnected) {
+          reject(
+            new Error("No hay conexión MQTT disponible.")
+          );
+
+          return;
+        }
+
+        mqttClient.publish(
+          getSoundCommandTopic(),
+          command,
+          {
+            qos: 1,
+            retain: false,
+          },
+          (error) => {
+            if (error) {
+              reject(error);
+            } else {
+              resolve();
+            }
+          }
+        );
+      });
     }
 
     async function startSoundTest() {
-      stopSoundTest();
+      if (soundTestActive) {
+        return;
+      }
 
-      audioContext = audioContext || new (window.AudioContext || window.webkitAudioContext)();
-      await audioContext.resume();
+      try {
+        await publishSoundCommand("ON");
 
-      oscillator = audioContext.createOscillator();
-      gain = audioContext.createGain();
+        soundTestActive = true;
 
-      oscillator.type = "square";
-      oscillator.frequency.value = 740;
-      gain.gain.value = 0.035;
+        renderSoundControls();
 
-      oscillator.connect(gain);
-      gain.connect(audioContext.destination);
-      oscillator.start();
+        clearTimeout(soundTestTimer);
 
-      toneTimer = setInterval(() => {
-        toneStep = !toneStep;
-        oscillator.frequency.setValueAtTime(
-          toneStep ? 880 : 740,
-          audioContext.currentTime
+        soundTestTimer = setTimeout(() => {
+          void stopSoundTest();
+        }, SOUND_TEST_TIMEOUT_MS);
+      } catch (error) {
+        console.error(
+          "No fue posible iniciar la prueba de sonido:",
+          error
         );
-      }, 320);
 
-      soundState.hidden = false;
-      startButton.disabled = true;
-      stopButton.disabled = false;
+        setMqttControlStatus("Error al publicar");
+      }
+    }
 
-      // Corte de seguridad: una prueba local nunca queda sonando indefinidamente.
-      setTimeout(stopSoundTest, 8000);
+    async function stopSoundTest({ publish = true } = {}) {
+      const wasActive = soundTestActive;
+
+      soundTestActive = false;
+
+      if (soundTestTimer) {
+        clearTimeout(soundTestTimer);
+        soundTestTimer = null;
+      }
+
+      renderSoundControls();
+
+      if (!wasActive || !publish) {
+        return;
+      }
+
+      try {
+        await publishSoundCommand("OFF");
+      } catch (error) {
+        console.error(
+          "No fue posible detener la prueba de sonido por MQTT:",
+          error
+        );
+
+        setMqttControlStatus(
+          mqttConnected
+            ? "Error al publicar"
+            : "Sin conexión"
+        );
+      }
     }
 
     function renderAuth() {
       const session = window.SasFieAuth.getSession();
 
       if (!session) {
-        stopSoundTest();
+        void stopSoundTest().finally(disconnectControlMqtt);
+
         loginGate.hidden = false;
         controlPanel.hidden = true;
         userChip.hidden = true;
-        if (usernameStep.hidden && !validatedUser) showUsernameStep();
+
+        if (usernameStep.hidden && !validatedUser) {
+          showUsernameStep();
+        }
+
         return;
       }
 
       loginGate.hidden = true;
       controlPanel.hidden = false;
       userChip.hidden = false;
-      userName.textContent = session.user.displayName || session.user.username;
+
+      userName.textContent =
+        session.user.displayName || session.user.username;
+
+      connectControlMqtt();
     }
 
     if (!validNode) {
@@ -555,18 +724,69 @@
       }
     });
 
-    startButton?.addEventListener("click", startSoundTest);
-    stopButton?.addEventListener("click", stopSoundTest);
+    startButton?.addEventListener(
+      "click",
+      () => void startSoundTest()
+    );
 
-    document.getElementById("logoutButton")?.addEventListener("click", async () => {
-      stopSoundTest();
-      await window.SasFieAuth.logout("manual");
+    stopButton?.addEventListener(
+      "click",
+      () => void stopSoundTest()
+    );
+
+    document
+      .getElementById("logoutButton")
+      ?.addEventListener("click", async () => {
+        await stopSoundTest();
+
+        disconnectControlMqtt();
+
+        await window.SasFieAuth.logout("manual");
+      });
+
+    window.addEventListener(
+      "sasfie:auth-ready",
+      renderAuth
+    );
+
+    window.addEventListener(
+      "sasfie:auth-changed",
+      renderAuth
+    );
+
+    window.addEventListener("beforeunload", () => {
+      /*
+      * Último intento de seguridad.
+      *
+      * Al cerrar la ventana se intenta mandar OFF.
+      * Se utiliza QoS 0 porque el navegador se está cerrando
+      * y no debemos esperar el ACK.
+      *
+      * El hardware DEBE tener también su propio timeout.
+      */
+      if (
+        soundTestActive &&
+        mqttClient?.connected
+      ) {
+        mqttClient.publish(
+          getSoundCommandTopic(),
+          "OFF",
+          {
+            qos: 0,
+            retain: false,
+          }
+        );
+      }
+
+      mqttClient?.end(true);
     });
 
-    window.addEventListener("sasfie:auth-ready", renderAuth);
-    window.addEventListener("sasfie:auth-changed", renderAuth);
-    window.addEventListener("beforeunload", stopSoundTest);
+    if (validNode && soundCommandTopic) {
+      soundCommandTopic.textContent =
+        getSoundCommandTopic();
+    }
 
+    renderSoundControls();
     renderAuth();
   </script>
 </body>

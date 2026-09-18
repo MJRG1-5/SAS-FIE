@@ -33,10 +33,10 @@
   // Credencial EXCLUSIVAMENTE de demostración. No representa una cuenta real
   // ni concede acceso a ningún servicio externo. Se eliminará al conectar la DB.
   const MOCK_USER = Object.freeze({
-    id: "mock:operador.sasfie",
-    username: "operador.sasfie",
-    displayName: "Operador Demo",
-    password: "SAS-FIE2026!",
+    id: "mock:alarma_sismica",
+    username: "alarma_sismica",
+    displayName: "Alarma Sísmica",
+    password: "qwerty",
   });
 
   let session = null;

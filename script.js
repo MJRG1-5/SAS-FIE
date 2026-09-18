@@ -703,6 +703,17 @@ function handleMqttMessage(topic, message) {
     return;
   }
 
+  // Los comandos Web -> hardware viajan bajo alarma_sismica/comando/...
+  // La página principal está suscrita al wildcard,
+  // pero no debe tratarlos como heartbeat.
+  if (parts[1] === "comando") {
+    console.debug(
+      `Comando MQTT observado: ${topic} = ${value}`
+    );
+
+    return;
+  }
+
   // Tópicos existentes: alarma_sismica/A1 ... A8, S0 y todos.
   const target = parts[1];
 
