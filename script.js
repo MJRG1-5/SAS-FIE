@@ -27,6 +27,7 @@ const NODE_NAMES = Object.freeze({
 
 // Se inicializa en null para que el estado OFFLINE de arranque no genere toasts falsos.
 const nodeStatuses = new Map(ZONES.map((zone) => [zone, null]));
+const mqttSeenZones = new Set();
 
 // Tópico independiente para el label de Estado general.
 const GENERAL_STATUS_TOPIC = "alarma_sismica/estado_general";
@@ -36,6 +37,7 @@ const sessionStartedAt = Date.now();
 // Integración independiente con el Servicio Sismológico Nacional (SSN).
 // El navegador consulta un proxy local para evitar bloqueos CORS del RSS oficial.
 const SSN_FEED_PROXY_URL = "/ssn-feed.php";
+const DEVICES_API_URL = "/api/devices.php";
 const SSN_REFRESH_INTERVAL_MS = 5 * 60 * 1000;
 
 // Filtro geográfico del monitoreo externo.
@@ -404,6 +406,63 @@ function setText(elementId, value) {
   if (element) element.textContent = value;
 }
 
+async function loadDeviceSnapshot() {
+  try {
+    const response = await fetch(DEVICES_API_URL, {
+      method: "GET",
+      credentials: "same-origin",
+      cache: "no-store",
+      headers: { "Accept": "application/json" },
+    });
+
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+
+    const data = await response.json();
+    const devices = Array.isArray(data.devices) ? data.devices : [];
+
+    devices.forEach((device) => {
+      const code = String(device.device_code || "").toUpperCase();
+      if (!ZONES.includes(code)) return;
+
+      // Si MQTT ya reportó este nodo, el dato en vivo siempre tiene prioridad
+      // sobre el snapshot persistido en MariaDB.
+      if (!mqttSeenZones.has(code)) {
+        setNodeStatus(code, device.is_online ? "online" : "offline", false);
+      }
+
+      if (code === "S0") {
+        const timeoutMs = Number(device.heartbeat_timeout_ms);
+        const heartbeatLabel = Number.isFinite(timeoutMs)
+          ? `${Math.max(0.1, timeoutMs / 1000)} s`
+          : "--";
+
+        setText("s0HeartbeatMetric", heartbeatLabel);
+        setText(
+          "s0RssiMetric",
+          device.rssi_dbm === null || device.rssi_dbm === undefined
+            ? "-- dBm"
+            : `${device.rssi_dbm} dBm`
+        );
+        setText(
+          "s0LatencyMetric",
+          device.latency_ms === null || device.latency_ms === undefined
+            ? "-- ms"
+            : `${device.latency_ms} ms`
+        );
+      }
+    });
+
+    updateLastUpdate();
+    updateAlarmSummary();
+    console.info(`Snapshot MariaDB cargado: ${devices.length} dispositivos.`);
+  } catch (error) {
+    // La telemetría MQTT debe seguir funcionando aunque MariaDB esté temporalmente fuera.
+    console.warn("No fue posible cargar el snapshot de dispositivos desde MariaDB:", error);
+  }
+}
+
 function showSensorOfflineToast(nodeId) {
   const container = document.getElementById("toastContainer");
   if (!container) return;
@@ -718,12 +777,14 @@ function handleMqttMessage(topic, message) {
   const target = parts[1];
 
   if (target === "todos") {
+    ZONES.forEach((zone) => mqttSeenZones.add(zone));
     const status = setAllNodes(value);
     console.log(`Todos los nodos: ${status} (valor recibido: ${value || "vacío"})`);
     return;
   }
 
   if (ZONES.includes(target)) {
+    mqttSeenZones.add(target);
     const status = applyNodeValue(target, value);
     console.log(`${target}: ${status} (valor recibido: ${value || "vacío"})`);
     return;
@@ -922,6 +983,7 @@ initializeSessionUi();
 initializeAllNodesOffline();
 updateSessionUptime();
 setInterval(updateSessionUptime, 1000);
+void loadDeviceSnapshot();
 connectMqtt();
 
 // La consulta al SSN es independiente del MQTT: si falla, el monitoreo local sigue funcionando.
