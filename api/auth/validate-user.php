@@ -15,10 +15,15 @@ $stmt = db()->prepare(
     'SELECT id, username, name, email
      FROM administrators
      WHERE is_active = 1
-       AND (username = :identifier OR email = :identifier)
+       AND (username = :username OR email = :email)
      LIMIT 1'
 );
-$stmt->execute(['identifier' => $identifier]);
+
+$stmt->execute([
+    'username' => $identifier,
+    'email' => $identifier,
+]);
+
 $user = $stmt->fetch();
 
 if (!$user) {

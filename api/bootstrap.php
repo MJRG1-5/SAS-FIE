@@ -67,10 +67,10 @@ function db(): PDO
     }
 
     $host = env_value('SASFIE_DB_HOST', 'localhost');
-    $port = env_value('SASFIE_DB_PORT', '3306');
+    $port = env_value('SASFIE_DB_PORT', '3308');
     $name = env_value('SASFIE_DB_NAME', 'sas_fie');
-    $user = env_value('SASFIE_DB_USER', 'sas_fie_app');
-    $pass = env_value('SASFIE_DB_PASS', '8I4dhAXEmtI9g5rBZqsMkhVhXbcPDoXa');
+    $user = env_value('SASFIE_DB_USER', 'root');
+    $pass = env_value('SASFIE_DB_PASS', '');
 
     $dsn = sprintf(
         'mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4',

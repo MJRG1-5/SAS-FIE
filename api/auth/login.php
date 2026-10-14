@@ -16,10 +16,15 @@ $stmt = db()->prepare(
     'SELECT id, username, name, email, password
      FROM administrators
      WHERE is_active = 1
-       AND (username = :identifier OR email = :identifier)
+       AND (username = :username OR email = :email)
      LIMIT 1'
 );
-$stmt->execute(['identifier' => $identifier]);
+
+$stmt->execute([
+    'username' => $identifier,
+    'email' => $identifier,
+]);
+
 $row = $stmt->fetch();
 
 if (!$row || !password_verify($password, (string) $row['password'])) {
