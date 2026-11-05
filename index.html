@@ -85,6 +85,7 @@
           <p class="topbar-subtitle">Monitoreo en tiempo real de sensores sísmicos y alarmas IP distribuidas</p>
         </div>
         <div class="topbar-actions">
+          <button id="openDrills" class="drill-button" type="button">Simulacros <span id="drillIndicator" hidden>Activo</span></button>
           <div id="sessionUser" class="session-user" aria-label="Sesión de operador">
             <span class="session-user-icon" aria-hidden="true">
               <svg viewBox="0 0 24 24" focusable="false">
@@ -116,7 +117,7 @@
             <p class="eyebrow">Plano interactivo</p>
             <h2 id="map-title">Ubicación de sensores y alarmas</h2>
           </div>
-          <p class="map-help">Pasa el cursor para consultar datos · doble clic para acceder a controles.</p>
+          <p class="map-help">Inicia un simulacro desde el botón superior · doble clic para consultar un nodo.</p>
         </div>
 
         <div class="map-viewport">
@@ -233,7 +234,47 @@
   ></div>
 
   <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
-  <script src="auth.js?v=20260921-db1"></script>
-  <script src="script.js?v=20260921-db1"></script>
+  <dialog id="drillDialog" class="drill-dialog" aria-labelledby="drillTitle">
+    <header class="drill-dialog-header">
+      <div><p class="eyebrow">Control de alarmas</p><h2 id="drillTitle">Simulacros</h2><p>Activa todas las alarmas o elige las que participarán.</p></div>
+      <button id="closeDrills" class="drill-button secondary" type="button" aria-label="Cerrar simulacros">Cerrar</button>
+    </header>
+    <p id="drillError" class="drill-error" role="alert" hidden></p>
+    <section id="drillLoginGate">
+      <form id="drillLoginForm" class="drill-login">
+        <h3>Acceso de administrador</h3><p>Inicia sesión para ejecutar simulacros y consultar su historial.</p>
+        <label>Usuario o correo<input name="username" autocomplete="username" required></label>
+        <label>Contraseña<input name="password" type="password" autocomplete="current-password" required></label>
+        <button class="drill-button" type="submit">Ingresar</button>
+      </form>
+    </section>
+    <div id="drillContent" hidden>
+      <div class="drill-service"><span id="drillWorkerStatus">Consultando servicio…</span><span id="drillOperator"></span></div>
+      <section id="activeDrillPanel" class="drill-active" hidden aria-labelledby="activeDrillTitle">
+        <div class="drill-active-heading"><div><p class="eyebrow">Ejecución actual</p><h3 id="activeDrillTitle"></h3></div><strong id="drillCountdown"></strong></div>
+        <p id="activeDrillStatus" aria-live="polite"></p>
+        <div id="activeDrillTargets" class="drill-deliveries"></div>
+        <div class="drill-actions"><button id="stopDrill" class="drill-button danger" type="button">Detener todas las alarmas del simulacro</button><button id="listenDrill" class="drill-button secondary" type="button">Escuchar en este equipo</button><button id="muteDrill" class="drill-button secondary" type="button">Silenciar este equipo</button></div>
+        <p class="drill-hint">El sonido del equipo es independiente de las sirenas físicas. El servidor solicita el apagado al terminar la duración, aunque cierres esta ventana.</p>
+      </section>
+      <form id="drillForm">
+        <fieldset id="drillFields" class="drill-fields">
+          <div class="drill-form-heading"><h3>Nuevo simulacro</h3><span>Duración máxima: 2 minutos</span></div>
+          <div class="drill-form-row"><label>Nombre<input id="drillName" maxlength="150" required placeholder="Ej. Simulacro de evacuación"></label><label>Duración (segundos)<input id="drillDuration" type="number" min="3" max="120" step="1" value="8" required></label></div>
+          <div class="drill-scope"><label><input name="drillScope" type="radio" value="all" checked> Todas las alarmas</label><label><input name="drillScope" type="radio" value="selected"> Elegir alarmas</label></div>
+          <div id="drillNodeSelection" class="drill-node-grid"></div>
+          <p class="drill-hint">S0 continúa monitoreando. El simulacro activa el sonido de A1–A8; no modifica sus indicadores de conexión.</p>
+          <label class="drill-check"><input id="drillLocalSound" type="checkbox" checked> Reproducir también la sirena en este equipo</label>
+          <label class="drill-check drill-confirm"><input id="drillConfirmation" type="checkbox" required> Confirmo que se activarán las sirenas físicas de las alarmas seleccionadas.</label>
+          <div class="drill-actions"><button id="startDrill" class="drill-button" type="submit" disabled>Iniciar simulacro</button><span id="drillSelectionSummary"></span></div>
+        </fieldset>
+      </form>
+      <section class="drill-history" aria-labelledby="drillHistoryTitle"><h3 id="drillHistoryTitle">Últimos simulacros</h3><p class="drill-hint">“Enviado” confirma recepción por el broker MQTT. El firmware actual no devuelve confirmación de sonido físico.</p><div id="drillHistory"></div></section>
+    </div>
+  </dialog>
+  <script src="auth.js?v=20261105"></script>
+  <script src="sound.js?v=20261105"></script>
+  <script src="script.js?v=20261105"></script>
+  <script src="drills.js?v=20261105"></script>
 </body>
 </html>
