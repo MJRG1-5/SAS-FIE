@@ -16,6 +16,10 @@ function api_json(array $payload, int $status = 200): never
 
 function api_fail(string $message, int $status = 400, array $extra = []): never
 {
+    if (PHP_SAPI === 'cli') {
+        fwrite(STDERR, $message . PHP_EOL);
+        exit(1);
+    }
     api_json(array_merge(['error' => $message], $extra), $status);
 }
 
@@ -52,10 +56,38 @@ function api_input(): array
     return $decoded;
 }
 
+function file_env_values(): array
+{
+    static $values = null;
+    if ($values !== null) return $values;
+
+    // Shared by PHP-FPM/Apache and CLI. Keep credentials outside the document root.
+    $configuredPath = getenv('SASFIE_CONFIG_FILE');
+    $path = is_string($configuredPath) ? $configuredPath : '/etc/sas-fie-worker.env';
+    if ($path === '' || (!is_file($path) && $configuredPath === false)) return $values = [];
+    if (!is_file($path) || !is_readable($path)) {
+        error_log('SAS-FIE configuration file is missing or unreadable. Check SASFIE_CONFIG_FILE and file permissions.');
+        api_fail('No fue posible leer la configuración del servidor.', 503);
+    }
+
+    // RAW preserves passwords literally (including $, # and empty values).
+    $parsed = @parse_ini_file($path, false, INI_SCANNER_RAW);
+    if (!is_array($parsed)) {
+        error_log('SAS-FIE configuration file has invalid syntax.');
+        api_fail('La configuración del servidor no tiene un formato válido.', 503);
+    }
+    $values = [];
+    foreach ($parsed as $key => $value) {
+        if (str_starts_with((string) $key, 'SASFIE_') && is_string($value)) $values[$key] = $value;
+    }
+    return $values;
+}
+
 function env_value(string $name, string $fallback): string
 {
     $value = getenv($name);
-    return is_string($value) && $value !== '' ? $value : $fallback;
+    if (is_string($value)) return $value;
+    return file_env_values()[$name] ?? $fallback;
 }
 
 function db(): PDO

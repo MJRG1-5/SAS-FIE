@@ -19,7 +19,18 @@ php bin/drill-worker.php
 
 El worker es necesario para ejecutar y detener simulacros aunque se cierre el navegador. En producción debe funcionar como servicio o mediante un supervisor de procesos. Solo se permite un worker por base de datos.
 
-Configura las variables en el entorno del servidor PHP **y de la terminal del worker**. No se carga automáticamente un archivo `.env`.
+API y worker leen automáticamente `/etc/sas-fie-worker.env` si existe. Las variables del entorno del proceso tienen prioridad sobre el archivo. Para otra ubicación, define `SASFIE_CONFIG_FILE` con una ruta absoluta en el entorno correspondiente. No se carga un `.env` desde la raíz pública del proyecto.
+
+El archivo usa líneas `SASFIE_CLAVE=valor`, con contraseñas entre comillas dobles y sin interpolación de variables. Para que PHP-FPM/Apache y el worker (usuario `www-data`) puedan leerlo:
+
+```bash
+sudo chown root:www-data /etc/sas-fie-worker.env
+sudo chmod 640 /etc/sas-fie-worker.env
+```
+
+El servicio systemd puede conservar `EnvironmentFile=/etc/sas-fie-worker.env`. Al cambiarlo, reinicia el worker para actualizar las variables que systemd le entrega. El usuario/grupo debe coincidir con el que usa PHP en tu servidor.
+
+En MariaDB de Ubuntu/Debian, `root` puede usar autenticación por socket y no permitir el acceso TCP de `www-data` sin contraseña. Usa una cuenta de aplicación con acceso a `sas_fie`; prueba la conexión desde el mismo host/puerto configurado. Un error de configuración o conexión en CLI ahora termina con código 1 para que el supervisor registre correctamente el fallo.
 
 | Variable | Valor inicial |
 | --- | --- |
