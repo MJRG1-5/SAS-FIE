@@ -2,6 +2,8 @@
 
 Panel de monitoreo y simulacros con PHP 8.1+, PDO MySQL, MariaDB y MQTT 3.1.1. Interfaz en español e identificadores de base de datos/API en inglés. Los nombres propios, cuentas y tópicos del firmware se conservan.
 
+Los simulacros no requieren la extensión opcional `mbstring`: la validación de nombres y el límite de los errores usan PCRE con Unicode. Para comprobar este caso, ejecuta la prueba de integración con `TEST_WITHOUT_MBSTRING=1` en su entorno.
+
 ## Base de datos
 
 - **Base existente:** respalda `sas_fie` y ejecuta **una sola vez** `database/20261105_drills.sql`. Conserva los datos, renombra `simulacros` a `drills` (incluidos índices y restricciones) y agrega `drill_devices` y `drill_runtime`.

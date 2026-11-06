@@ -1,6 +1,14 @@
 <?php
 declare(strict_types=1);
 
+function drill_error_message(Throwable $error): string
+{
+    // Bound the stored error to 500 Unicode characters without requiring mbstring.
+    return preg_match('/\A.{0,500}/us', $error->getMessage(), $match) === 1
+        ? $match[0]
+        : 'No fue posible completar el envío MQTT.';
+}
+
 function drill_snapshot(PDO $pdo): array
 {
     $runtime = $pdo->query('SELECT active_drill_id, worker_seen_at IS NOT NULL AND worker_seen_at > CURRENT_TIMESTAMP(3) - INTERVAL 30 SECOND AS worker_online FROM drill_runtime WHERE id = 1')->fetch();

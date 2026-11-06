@@ -7,6 +7,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import path from 'node:path';
 
 const php = process.env.PHP_EXE || 'php';
+const phpOptions = process.env.TEST_WITHOUT_MBSTRING === '1' ? ['-d', 'disable_functions=mb_strlen,mb_substr'] : [];
 const schema = `sas_fie_codex_test_${process.pid}_${Date.now()}`;
 const env = { ...process.env, SASFIE_DB_HOST: '127.0.0.1', SASFIE_DB_NAME: schema, SASFIE_MQTT_HOST: '127.0.0.1', SASFIE_MQTT_USER: 'test', SASFIE_MQTT_PASS: 'test', SASFIE_MQTT_TLS: '0' };
 const root = path.resolve(import.meta.dirname, '..');
@@ -21,7 +22,7 @@ function database(action, source) {
   assert.equal(result.status, 0, result.stdout + result.stderr);
 }
 function child(args) {
-  const proc = spawn(php, args, { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  const proc = spawn(php, [...phpOptions, ...args], { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] });
   proc.output = '';
   proc.stdout.on('data', (data) => { proc.output += data; });
   proc.stderr.on('data', (data) => { proc.output += data; });
@@ -72,7 +73,7 @@ async function until(check, label, timeout = 15000) {
   throw new Error(`Timeout: ${label}\n${worker?.output}`);
 }
 async function state() { const r = await api(); assert.equal(r.status, 200, JSON.stringify(r.data)); return r.data; }
-async function start(codes, seconds = 3) { return api('POST', { name: 'Integration drill', durationSeconds: seconds, deviceCodes: codes }); }
+async function start(codes, seconds = 3, name = 'Integration drill') { return api('POST', { name, durationSeconds: seconds, deviceCodes: codes }); }
 async function stopWorker() { if (worker) { const exited = new Promise((r) => worker.once('exit', r)); worker.kill(); await exited; worker = null; } }
 async function startWorker() { worker = child(['bin/drill-worker.php']); await until(async () => (await state()).workerOnline, 'worker ready'); }
 
@@ -93,10 +94,12 @@ try {
   assert.equal((await start(['S0'])).status, 422);
   assert.equal((await start([])).status, 422);
   assert.equal((await start(['A1'], 121)).status, 422);
+  assert.equal((await start(['A1'], 3, 'á'.repeat(151))).status, 422);
   console.log('PASS authentication, worker requirement and input validation');
 
-  let created = await start(['A1', 'A3'], 6);
+  let created = await start(['A1', 'A3'], 6, 'á'.repeat(150));
   assert.equal(created.status, 201);
+  assert.equal(created.data.activeDrill.name, 'á'.repeat(150));
   const id = created.data.activeDrill.id;
   assert.equal((await start(['A2'])).status, 409);
   await until(async () => (await state()).activeDrill?.status === 'IN_PROGRESS', 'selected ON');

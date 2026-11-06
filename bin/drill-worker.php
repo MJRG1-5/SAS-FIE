@@ -51,7 +51,7 @@ try {
                     publish_command($target['command_topic'], 'ON');
                     $pdo->prepare("UPDATE drill_devices SET start_status = 'SENT', start_sent_at = CURRENT_TIMESTAMP(3) WHERE drill_id = ? AND device_id = ?")->execute([$id, $target['device_id']]);
                 } catch (Throwable $error) {
-                    $pdo->prepare("UPDATE drill_devices SET start_status = 'FAILED', last_error = ? WHERE drill_id = ? AND device_id = ?")->execute([mb_substr($error->getMessage(), 0, 500), $id, $target['device_id']]);
+                    $pdo->prepare("UPDATE drill_devices SET start_status = 'FAILED', last_error = ? WHERE drill_id = ? AND device_id = ?")->execute([drill_error_message($error), $id, $target['device_id']]);
                     drill_request_stop($pdo, $id);
                     break;
                 }
@@ -74,7 +74,7 @@ try {
                     publish_command($target['command_topic'], 'OFF');
                     $pdo->prepare("UPDATE drill_devices SET stop_status = 'SENT', stop_sent_at = CURRENT_TIMESTAMP(3), stop_attempts = stop_attempts + 1 WHERE drill_id = ? AND device_id = ?")->execute([$id, $target['device_id']]);
                 } catch (Throwable $error) {
-                    $pdo->prepare("UPDATE drill_devices SET stop_status = 'FAILED', stop_attempts = stop_attempts + 1, last_error = ? WHERE drill_id = ? AND device_id = ?")->execute([mb_substr($error->getMessage(), 0, 500), $id, $target['device_id']]);
+                    $pdo->prepare("UPDATE drill_devices SET stop_status = 'FAILED', stop_attempts = stop_attempts + 1, last_error = ? WHERE drill_id = ? AND device_id = ?")->execute([drill_error_message($error), $id, $target['device_id']]);
                 }
             }
             $stats = $pdo->prepare("SELECT COUNT(*) AS total, SUM(start_status = 'SENT') AS sent, SUM(start_status = 'PENDING') AS unattempted, SUM(stop_status <> 'SENT') AS pending FROM drill_devices WHERE drill_id = ?");

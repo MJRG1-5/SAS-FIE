@@ -29,7 +29,8 @@ try {
     $name = trim($input['name']);
     $duration = filter_var($input['durationSeconds'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 3, 'max_range' => 120]]);
     $codes = $input['deviceCodes'] ?? [];
-    if ($name === '' || mb_strlen($name) > 150) api_fail('Escribe un nombre de hasta 150 caracteres.', 422);
+    // PCRE Unicode is available without the optional mbstring extension.
+    if (preg_match('/\A.{1,150}\z/us', $name) !== 1) api_fail('Escribe un nombre de hasta 150 caracteres.', 422);
     if (!$duration) api_fail('La duración debe estar entre 3 y 120 segundos.', 422);
     if (!is_array($codes) || !array_is_list($codes) || count($codes) < 1 || count($codes) > 8) api_fail('Selecciona entre una y ocho alarmas.', 422);
     foreach ($codes as $code) if (!is_string($code) || !preg_match('/^A[1-8]$/D', $code)) api_fail('La selección contiene una alarma no válida.', 422);
@@ -52,6 +53,11 @@ try {
     api_json(drill_snapshot($pdo), 201);
 } catch (Throwable $error) {
     if ($pdo->inTransaction()) $pdo->rollBack();
-    error_log('SAS-FIE drills: ' . $error->getMessage());
-    api_fail('No fue posible procesar el simulacro. Verifica que la migración SQL esté aplicada.', 503);
+    $schemaError = $error instanceof PDOException && in_array((string) $error->getCode(), ['42S02', '42S22'], true);
+    $code = $schemaError ? 'DRILL_SCHEMA_MISMATCH' : 'DRILL_PROCESSING_FAILED';
+    error_log('SAS-FIE drills [' . $code . ']: ' . get_class($error) . ': ' . $error->getMessage());
+    api_fail($schemaError
+        ? 'La estructura de la base de datos no coincide con la versión de simulacros. Revisa la migración y el registro del servidor.'
+        : 'No fue posible procesar el simulacro. Consulta el registro del servidor para identificar la causa.',
+        $schemaError ? 503 : 500, ['code' => $code]);
 }
